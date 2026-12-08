@@ -233,6 +233,14 @@ export default function LoginPage() {
           <span className="entry-art-index">AUTH / 01</span>
         </div>
         <div className="entry-mesh" />
+        <div className="entry-aurora" />
+        <div className="entry-sun" />
+        <div className="entry-cloud cloud-left" />
+        <div className="entry-cloud cloud-right" />
+        <div className="entry-starfield"><i /><i /><i /><i /><i /><i /><i /><i /></div>
+        <div className="entry-horizon horizon-far" />
+        <div className="entry-horizon horizon-mid" />
+        <div className="entry-horizon horizon-near" />
         <div className="entry-glow glow-blue" />
         <div className="entry-glow glow-teal" />
         <div className="entry-orbit orbit-outer"><i /><i /><i /></div>
