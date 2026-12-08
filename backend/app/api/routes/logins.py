@@ -3,7 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_db_session, analyst_or_admin_required, any_authenticated
+from app.core.dependencies import get_db_session, admin_required, analyst_or_admin_required, any_authenticated
 from app.core.exceptions import ResourceNotFoundError
 from app.models.login_event import LoginEvent
 from app.models.risk import RiskAssessment
@@ -28,7 +28,7 @@ def list_login_events(
     _auth=Depends(analyst_or_admin_required),
 ):
     """List paginated login events with optional filtering."""
-    query = db.query(LoginEvent)
+    query = db.query(LoginEvent).filter(LoginEvent.ledger_hidden == False)
 
     if user_id:
         query = query.filter(LoginEvent.user_id == user_id)
@@ -52,6 +52,19 @@ def list_login_events(
         page_size=page_size,
         total_pages=total_pages,
     )
+
+
+@router.delete("/{event_id}", status_code=204)
+def remove_from_ledger(event_id: str, db: Session = Depends(get_db_session), actor=Depends(admin_required)):
+    from app.services.audit_service import write_audit_log
+    event = db.get(LoginEvent, event_id)
+    if not event:
+        raise ResourceNotFoundError("Login event not found")
+    if not event.ledger_hidden:
+        event.ledger_hidden = True
+        db.query(User).filter(User.id == event.user_id, User.active_session_id == event.id).update({"active_session_id": "revoked"})
+        write_audit_log(db, "LOGIN_REMOVED_FROM_LEDGER", user_id=actor["sub"], details={"event_id": event_id})
+        db.commit()
 
 
 @router.get("/{event_id}")
@@ -197,6 +210,9 @@ def simulate_login(
     Simulate a login event through the real pipeline without affecting user lockout states.
     Allows testing different IPs, user agents, and risk factors.
     """
+    from app.core.config import settings
+    if settings.APP_ENV == "production":
+        raise ResourceNotFoundError("Simulator unavailable")
     email = body.email or "admin@ato-platform.com"
     if body.user_id:
         u = db.query(User).filter(User.id == body.user_id).first()

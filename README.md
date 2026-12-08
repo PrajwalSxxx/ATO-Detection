@@ -332,3 +332,5 @@ git push -u origin main
 ## 📄 License
 
 This project is open-source under the [MIT License](LICENSE).
+
+For production deployment, see [the deployment guide](docs/deployment.md).

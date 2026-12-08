@@ -35,6 +35,7 @@ class LoginEvent(Base):
     geo_status = Column(String(30), nullable=True)    # success, local_network, failed, simulated, unavailable
     
     # Outcome
+    ledger_hidden = Column(Boolean, default=False, nullable=False)
     success = Column(Boolean, nullable=False, default=False)
     failure_reason = Column(String(100), nullable=True)
     

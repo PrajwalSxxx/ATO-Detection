@@ -8,7 +8,15 @@ import app.models  # noqa: F401
 def init_db() -> None:
     """Create all tables, migrate any missing columns, and ensure ML model directory exists."""
     Base.metadata.create_all(bind=engine)
-    _migrate_schema()
+    if engine.dialect.name == "sqlite":
+        _migrate_schema()
+    else:
+        from sqlalchemy import inspect
+        inspector = inspect(engine)
+        for table in Base.metadata.sorted_tables:
+            existing = {col["name"] for col in inspector.get_columns(table.name)}
+            if set(table.columns.keys()) - existing:
+                raise RuntimeError(f"Database migration required for {table.name}")
     # Ensure ML model directory exists
     os.makedirs("models", exist_ok=True)
     print("[init_db] Database tables created successfully.")
@@ -34,6 +42,7 @@ def _migrate_schema() -> None:
                     ("prev_country", "VARCHAR(100)"),
                     ("prev_city", "VARCHAR(100)"),
                     ("geo_distance_km", "FLOAT DEFAULT 0.0"),
+                    ("ledger_hidden", "BOOLEAN DEFAULT 0 NOT NULL"),
                     ("impossible_travel", "BOOLEAN DEFAULT 0 NOT NULL"),
                 ]
                 for col_name, col_def in new_columns:
@@ -102,6 +111,8 @@ def _migrate_schema() -> None:
                 existing_user_cols = {row[1] for row in user_cols_res}
                 user_new_cols = [
                     ("phone_number", "VARCHAR(30)"),
+                    ("active_session_id", "VARCHAR(36)"),
+                    ("failed_otp_count", "INTEGER DEFAULT 0 NOT NULL"),
                     ("phone_verified", "BOOLEAN DEFAULT 0 NOT NULL"),
                 ]
                 for col_name, col_def in user_new_cols:

@@ -25,9 +25,9 @@ class Settings(BaseSettings):
     CORS_ORIGINS: List[str] = ["http://localhost:5173", "http://localhost:3000"]
 
     # ML
-    ML_MODEL_PATH: str = str(BASE_DIR / "backend" / "models" / "model.joblib")
-    SCALER_PATH: str = str(BASE_DIR / "backend" / "models" / "scaler.joblib")
-    METADATA_PATH: str = str(BASE_DIR / "backend" / "models" / "model_metadata.json")
+    ML_MODEL_PATH: str = str(BASE_DIR / "models" / "model.joblib")
+    SCALER_PATH: str = str(BASE_DIR / "models" / "scaler.joblib")
+    METADATA_PATH: str = str(BASE_DIR / "models" / "model_metadata.json")
 
     # Risk thresholds
     RISK_LOW_THRESHOLD: int = 30
@@ -59,6 +59,19 @@ class Settings(BaseSettings):
     TWILIO_MESSAGING_SERVICE_SID: str = ""
     FAST2SMS_API_KEY: str = ""
     SMS_TIMEOUT_SECONDS: float = 8.0
+
+    def validate_production(self):
+        if self.APP_ENV != "production":
+            return
+        if len(self.SECRET_KEY) < 32 or self.SECRET_KEY == type(self).model_fields["SECRET_KEY"].default:
+            raise ValueError("Production requires an independent signing secret of at least 32 characters")
+        if not self.DATABASE_URL.startswith(("postgresql://", "postgresql+psycopg://")):
+            raise ValueError("Configure a PostgreSQL production database")
+        twilio = self.SMS_PROVIDER == "twilio" and self.TWILIO_ACCOUNT_SID and self.TWILIO_AUTH_TOKEN and (self.TWILIO_FROM_NUMBER or self.TWILIO_MESSAGING_SERVICE_SID)
+        if not twilio and not (self.SMS_PROVIDER == "fast2sms" and self.FAST2SMS_API_KEY):
+            raise ValueError("Configure a live SMS provider")
+        if self.IP_INTELLIGENCE_PROVIDER != "ip-api" or not self.IP_INTELLIGENCE_API_KEY:
+            raise ValueError("Configure an HTTPS IP-API Pro lookup key")
 
     model_config = {"env_file": ".env", "extra": "ignore"}
 

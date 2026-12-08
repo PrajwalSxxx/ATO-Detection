@@ -117,7 +117,10 @@ def update_user(
         user.is_active = body.is_active
     if body.is_locked is not None:
         user.is_locked = body.is_locked
+        if body.is_locked:
+            user.active_session_id = "revoked"
         if not body.is_locked:
+            user.failed_otp_count = 0
             user.failed_login_count = 0
             user.locked_until = None
     if body.mfa_enabled is not None:

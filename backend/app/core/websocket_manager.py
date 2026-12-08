@@ -6,7 +6,8 @@ from datetime import datetime, timezone
 from typing import List, Optional, Dict, Any
 from fastapi import WebSocket, WebSocketDisconnect
 
-from app.core.security import decode_token
+from app.database.session import SessionLocal
+from app.core.security import decode_token, validate_session
 
 
 class WebSocketSecurityManager:
@@ -34,7 +35,9 @@ class WebSocketSecurityManager:
             token = token[7:].strip()
 
         try:
-            payload = decode_token(token)
+            with SessionLocal() as db:
+                payload = validate_session(db, decode_token(token))
+            websocket.state.session_token = token
             role = payload.get("role", "").lower()
             if role not in ("admin", "analyst"):
                 await websocket.close(code=1008, reason="Insufficient privileges: admin or analyst required")
@@ -76,9 +79,17 @@ class WebSocketSecurityManager:
 
         for connection in list(self.active_connections):
             try:
+                with SessionLocal() as db:
+                    session = validate_session(db, decode_token(connection.state.session_token))
+                if session["role"] not in ("admin", "analyst"):
+                    raise ValueError("Access revoked")
                 await connection.send_json(payload)
             except Exception:
                 dead_connections.append(connection)
+                try:
+                    await connection.close(code=1008)
+                except RuntimeError:
+                    pass
 
         for dead in dead_connections:
             self.disconnect(dead)

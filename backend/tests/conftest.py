@@ -43,6 +43,8 @@ def setup_test_db():
 @pytest.fixture
 def db_session():
     """Yield a new isolated database session for a test, with seeded settings and users."""
+    Base.metadata.drop_all(bind=engine_test)
+    Base.metadata.create_all(bind=engine_test)
     session = TestingSessionLocal()
     try:
         # Seed default settings

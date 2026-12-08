@@ -1,3 +1,4 @@
+import { useAuth } from "@/context/AuthContext"
 import React, { useState } from 'react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { WindowFrame } from '@/components/ui/WindowFrame'
@@ -28,6 +29,7 @@ import {
 } from 'lucide-react'
 
 export default function UsersPage() {
+  const { user: operator } = useAuth()
   const [role, setRole] = useState('ALL')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -59,6 +61,7 @@ export default function UsersPage() {
     users,
     total,
     isLoading,
+    updateUser,
     createUser,
     isCreating,
     deactivateUser,
@@ -148,7 +151,7 @@ export default function UsersPage() {
     {
       key: 'status',
       label: 'Status',
-      render: (val) => <StatusBadge status={val || 'active'} size="sm" />,
+      render: (val, row) => <StatusBadge status={row.is_locked ? 'blocked' : val || 'active'} size="sm" />,
     },
     {
       key: 'last_login',
@@ -172,6 +175,14 @@ export default function UsersPage() {
       align: 'right',
       render: (_, row) => (
         <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+          {operator?.role === 'admin' && operator.id !== row.id && (
+            <Button size="sm" onClick={async () => {
+              try {
+                await updateUser({ id: row.id, data: { is_locked: !row.is_locked } })
+                notify.success(row.is_locked ? 'Account unblocked' : 'Account blocked')
+              } catch (err) { notify.error(err.normalizedMessage || 'Account update failed') }
+            }}>{row.is_locked ? 'Unblock' : 'Block'}</Button>
+          )}
           <Button
             variant="ghost"
             size="sm"

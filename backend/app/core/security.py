@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import enum
+from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
@@ -11,6 +12,8 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 
+from app.database.session import get_db
+from app.models.user import User
 from app.core.config import settings
 from app.core.exceptions import (
     TokenExpiredError,
@@ -73,6 +76,12 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
+def start_session(user: User, event_id: Optional[str] = None) -> str:
+    user.active_session_id = event_id or str(uuid4())
+    return create_access_token({"sub": user.id, "email": user.email, "role": user.role,
+                                "sid": user.active_session_id})
+
+
 def decode_token(token: str) -> dict:
     """Decode and validate a JWT token. Raises ATOBaseException on failure."""
     try:
@@ -112,6 +121,7 @@ def _extract_token(request: Request, credentials: Optional[HTTPAuthorizationCred
 def get_current_user(
     request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
+    db=Depends(get_db),
 ):
     """Dependency: returns decoded JWT payload dict for the current user."""
     token = _extract_token(request, credentials)
@@ -121,6 +131,18 @@ def get_current_user(
     sub = payload.get("sub")
     if not sub:
         raise TokenInvalidError("Token missing subject")
+    return validate_session(db, payload)
+
+
+def validate_session(db, payload):
+    account = db.get(User, payload["sub"])
+    if not account or not account.is_active:
+        raise AccountDisabledError()
+    if account.is_locked:
+        raise AccountLockedError()
+    if payload.get("sid") != account.active_session_id:
+        raise TokenInvalidError("Session ended. Please sign in again.")
+    payload["role"] = account.role
     return payload
 
 

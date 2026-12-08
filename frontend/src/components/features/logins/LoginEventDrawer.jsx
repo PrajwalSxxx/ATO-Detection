@@ -5,7 +5,9 @@ import { RiskBadge, DecisionBadge, Badge } from '@/components/ui/Badge'
 import { CopyableMono } from '@/components/ui/CopyableMono'
 import { Timeline } from '@/components/ui/Timeline'
 import { formatDateTime, formatDateTimeUTC } from '@/utils/formatters'
-import { refreshLoginEventIP } from '@/services/api'
+import { useAuth } from "@/context/AuthContext"
+import { useQueryClient } from "@tanstack/react-query"
+import api, { refreshLoginEventIP } from '@/services/api'
 import {
   ShieldCheck,
   ShieldAlert,
@@ -24,6 +26,8 @@ import {
 } from 'lucide-react'
 
 export function LoginEventDrawer({ isOpen, onClose, event }) {
+  const { user } = useAuth()
+  const cache = useQueryClient()
   const [currentEvent, setCurrentEvent] = useState(event)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [refreshMessage, setRefreshMessage] = useState(null)
@@ -557,6 +561,14 @@ export function LoginEventDrawer({ isOpen, onClose, event }) {
           <Timeline items={timelineItems} />
         </div>
       </div>
+      {user?.role === 'admin' && <button type="button" className="text-danger" onClick={async () => {
+        if (!window.confirm('Remove this event from the login ledger? This will also sign out the browser if this login is still active. Its security history will be retained.')) return
+        try {
+          await api.delete(`/logins/${currentEvent.id}`)
+          await cache.invalidateQueries({ queryKey: ['logins'] })
+          onClose()
+        } catch { setRefreshMessage('Could not remove the event.') }
+      }}>Remove from login ledger</button>}
     </Drawer>
   )
 }

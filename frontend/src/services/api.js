@@ -20,7 +20,10 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status
+    const deniedSession = status === 401 || (error.config?.url === '/auth/me' && [403, 423].includes(status))
+    const currentToken = localStorage.getItem('ato_token')
+    if (deniedSession && currentToken && error.config?.headers?.Authorization === `Bearer ${currentToken}`) {
       localStorage.removeItem('ato_token')
       localStorage.removeItem('ato_user')
       // Redirect to login only if not already there
@@ -124,7 +127,7 @@ export const getRiskFactors = () => api.get('/risk/factors')
 export const getUsers = (params) => api.get('/users', { params })
 export const getUserDetail = (id) => api.get(`/users/${id}`)
 export const createUser = (data) => api.post('/users', data)
-export const updateUser = (id, data) => api.put(`/users/${id}`, data)
+export const updateUser = (id, data) => api.patch(`/users/${id}`, data)
 export const deactivateUser = (id) => api.post(`/users/${id}/deactivate`)
 export const getUserLogins = (id, params) =>
   api.get(`/users/${id}/logins`, { params })

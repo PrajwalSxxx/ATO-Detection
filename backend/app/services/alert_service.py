@@ -15,12 +15,15 @@ def create_alert_for_risk(
     user_id: str,
     login_event_id: Optional[str],
     risk_result: RiskResult,
+    *,
+    network_alert: bool = False,
+    context: str = "",
 ) -> Optional[SecurityAlert]:
     """
     Create a SecurityAlert if risk level warrants it (high or critical).
     Returns the created alert or None.
     """
-    if risk_result.level not in ("high", "critical"):
+    if not network_alert and risk_result.level not in ("high", "critical"):
         return None
 
     alert_type_map = {
@@ -41,6 +44,10 @@ def create_alert_for_risk(
         alert_type = "TOR_EXIT_NODE_DETECTED"
         title = "Tor Exit Node Anonymizer Detected"
         description = "A login attempt routing through a known Tor exit node or darknet anonymizer was detected."
+    elif network_alert:
+        alert_type = "VPN_PROXY_LOGIN"
+        title = "Login from a suspected VPN or proxy"
+        description = "Network intelligence flagged the login IP."
     elif has_new_device_combo:
         alert_type = "NEW_DEVICE_LOCATION_ANOMALY"
         title = "New Device in Unfamiliar Country"
@@ -54,12 +61,15 @@ def create_alert_for_risk(
         title = f"High Risk Login Detected (score: {risk_result.score:.0f})"
         description = "A login attempt with an elevated risk score was detected."
 
+    if context:
+        description += " " + context
+
     # Add reasons summary
     top_reasons = [r.description for r in risk_result.reasons if r.points > 0][:3]
     if top_reasons:
         description += " Key signals: " + "; ".join(top_reasons)
 
-    severity = "critical" if risk_result.level == "critical" else "high"
+    severity = "critical" if risk_result.level == "critical" else ("high" if risk_result.level == "high" else "medium")
 
     alert = SecurityAlert(
         id=str(uuid.uuid4()),

@@ -77,3 +77,20 @@ def test_logout(client):
     response = client.post("/api/auth/logout")
     assert response.status_code == 200
     assert "access_token" in response.headers.get("set-cookie", "") or response.status_code == 200
+
+def test_second_session_replaces_first_and_old_logout_preserves_new(client, db_session):
+    from app.core.security import start_session
+    from app.models.user import User
+
+    user = db_session.query(User).filter_by(email="testuser@test.com").one()
+    first = {"Authorization": "Bearer " + start_session(user)}
+    db_session.commit()
+    assert client.get("/api/auth/me", headers=first).status_code == 200
+
+    second = {"Authorization": "Bearer " + start_session(user)}
+    db_session.commit()
+    assert client.get("/api/auth/me", headers=first).status_code == 401
+    client.post("/api/auth/logout", headers=first)
+    assert client.get("/api/auth/me", headers=second).status_code == 200
+    client.post("/api/auth/logout", headers=second)
+    assert client.get("/api/auth/me", headers=second).status_code == 401

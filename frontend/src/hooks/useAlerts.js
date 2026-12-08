@@ -11,6 +11,7 @@ export function useAlerts(params = {}) {
       return data
     },
     keepPreviousData: true,
+    refetchInterval: 5000,
   })
 
   const updateStatusMutation = useMutation({

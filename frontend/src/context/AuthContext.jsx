@@ -34,6 +34,21 @@ export function AuthProvider({ children }) {
     validateSession()
   }, [])
 
+  useEffect(() => {
+    if (!token) return
+    const check = () => {
+      if (document.visibilityState === 'visible') getMe().catch(() => {})
+    }
+    const timer = window.setInterval(check, 5000)
+    window.addEventListener('focus', check)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', check)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [token])
+
   const login = useCallback(async (credentials) => {
     const { data } = await apiLogin(credentials)
     // If login returns a token directly (ALLOW)

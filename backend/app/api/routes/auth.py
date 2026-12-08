@@ -1,4 +1,5 @@
 """Authentication API routes."""
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
@@ -11,7 +12,7 @@ from app.core.exceptions import (
     UserAlreadyExistsError,
 )
 from app.core.rate_limit import limiter
-from app.core.security import create_access_token, get_current_user, hash_password
+from app.core.security import start_session, decode_token, get_current_user, hash_password
 from app.models.login_event import LoginEvent
 from app.models.user import User
 from app.utils.phone_utils import validate_and_normalize_phone, mask_phone_number
@@ -110,7 +111,7 @@ def register(
         phone_verified=False,
         message="Account created. Please enter the 6-digit code sent via SMS to verify your mobile number.",
         delivery_status=mfa_res.delivery_status,
-        dev_otp=mfa_res.plain_otp if settings.APP_ENV != "production" else None,
+        dev_otp=mfa_res.plain_otp if mfa_res.provider == "mock" and settings.APP_ENV != "production" else None,
     )
 
 
@@ -159,13 +160,13 @@ def verify_registration_otp(
         status="success",
         details={"phone_masked": mask_phone_number(user.phone_number)},
     )
+    token = start_session(user)
     db.commit()
-
-    token = create_access_token({"sub": user.id, "email": user.email, "role": user.role})
     response.set_cookie(
         key="access_token",
         value=token,
         httponly=True,
+        secure=settings.APP_ENV == "production",
         samesite="lax",
         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
@@ -226,7 +227,7 @@ def login(
                 db.commit()
                 result["destination_masked"] = mfa_res.masked_phone
                 result["delivery_status"] = mfa_res.delivery_status
-                if settings.APP_ENV != "production":
+                if mfa_res.provider == "mock" and settings.APP_ENV != "production":
                     result["dev_otp"] = mfa_res.plain_otp
             except MFAInvalidError as e:
                 result["message"] = str(e)
@@ -237,6 +238,7 @@ def login(
             key="access_token",
             value=result["access_token"],
             httponly=True,
+            secure=settings.APP_ENV == "production",
             samesite="lax",
             max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         )
@@ -254,30 +256,16 @@ def verify_mfa(
     db: Session = Depends(get_db_session),
 ):
     """Verify MFA OTP and complete login."""
-    login_event = None
-    user = None
-
-    if body.login_event_id:
-        login_event = db.query(LoginEvent).filter(LoginEvent.id == body.login_event_id).first()
-        if login_event:
-            user = db.query(User).filter(User.id == login_event.user_id).first()
-
-    if not user and body.email:
-        user = db.query(User).filter(User.email == body.email).first()
-        if user:
-            login_event = (
-                db.query(LoginEvent)
-                .filter(LoginEvent.user_id == user.id)
-                .order_by(LoginEvent.created_at.desc())
-                .first()
-            )
-
-    if not user:
-        raise ResourceNotFoundError("User not found for MFA verification")
+    login_event = db.get(LoginEvent, body.login_event_id) if body.login_event_id else None
+    if not login_event or not login_event.mfa_required or login_event.mfa_completed:
+        raise MFAInvalidError("An active login challenge is required")
+    user = db.get(User, login_event.user_id)
+    if not user or not user.is_active or user.is_locked:
+        raise MFAInvalidError("Account unavailable")
 
     # Verify OTP against stored hash
     try:
-        verify_mfa_challenge(db, user, body.otp, purpose="login_mfa")
+        verify_mfa_challenge(db, user, body.otp, purpose="login_mfa", login_event_id=login_event.id)
     except (MFAInvalidError, AccountLockedError) as err:
         write_audit_log(
             db,
@@ -293,6 +281,9 @@ def verify_mfa(
     # Mark login event as completed
     if login_event:
         login_event.mfa_completed = True
+        user.last_login_at = datetime.now(timezone.utc)
+        login_event.success = True
+        login_event.failure_reason = None
         db.add(login_event)
 
     write_audit_log(
@@ -303,13 +294,13 @@ def verify_mfa(
         status="success",
         details={"destination_masked": mask_phone_number(user.phone_number)},
     )
+    token = start_session(user, login_event.id)
     db.commit()
-
-    token = create_access_token({"sub": user.id, "email": user.email, "role": user.role})
     response.set_cookie(
         key="access_token",
         value=token,
         httponly=True,
+        secure=settings.APP_ENV == "production",
         samesite="lax",
         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
@@ -354,6 +345,10 @@ def resend_mfa(
     login_evt_id = login_event.id if login_event else None
     purpose = getattr(body, "purpose", "login_mfa") or "login_mfa"
 
+    if purpose == "login_mfa" and (not login_event or not login_event.mfa_required or login_event.mfa_completed):
+        raise MFAInvalidError("An active login challenge is required")
+    if purpose not in {"login_mfa", "registration_verify"} or (purpose == "registration_verify" and user.phone_verified):
+        raise MFAInvalidError("Invalid challenge purpose")
     mfa_res = create_mfa_challenge(db, user, login_event_id=login_evt_id, purpose=purpose)
     db.commit()
 
@@ -361,7 +356,7 @@ def resend_mfa(
         "message": f"OTP resent successfully via SMS to {mfa_res.masked_phone}.",
         "destination_masked": mfa_res.masked_phone,
         "delivery_status": mfa_res.delivery_status,
-        "dev_otp": mfa_res.plain_otp if settings.APP_ENV != "production" else None,
+        "dev_otp": mfa_res.plain_otp if mfa_res.provider == "mock" and settings.APP_ENV != "production" else None,
     }
 
 
@@ -388,7 +383,18 @@ def get_me(
 
 
 @router.post("/logout")
-def logout(response: Response):
+def logout(request: Request, response: Response, db: Session = Depends(get_db_session)):
     """Log out current user by clearing the auth cookie."""
+    header = request.headers.get("authorization", "")
+    token = header[7:] if header.lower().startswith("bearer ") else request.cookies.get("access_token")
+    if token:
+        from app.core.exceptions import TokenInvalidError, TokenExpiredError
+        try:
+            payload = decode_token(token)
+            db.query(User).filter(User.id == payload.get("sub"), User.active_session_id == payload.get("sid")).update(
+                {"active_session_id": "revoked"})
+            db.commit()
+        except (TokenInvalidError, TokenExpiredError):
+            pass
     response.delete_cookie("access_token")
     return {"message": "Logged out successfully"}

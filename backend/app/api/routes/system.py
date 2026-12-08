@@ -38,6 +38,9 @@ def get_client_ip_info(request: Request):
         "is_loopback": info.is_loopback,
         "discovered_public_ip": discovered_public_ip,
     }
+
+
+@router.get("/health")
 def health_check(db: Session = Depends(get_db_session)):
     """Health check endpoint for container probes and monitoring."""
     db_ok = False

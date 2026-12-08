@@ -1,4 +1,4 @@
-"""Feature extraction service: compute all 18 features from login context."""
+﻿"""Feature extraction service: compute all 18 features from login context."""
 from __future__ import annotations
 import math
 from dataclasses import dataclass
@@ -9,6 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.login_event import LoginEvent
+from app.models.risk import RiskAssessment
 from app.services.device_service import DeviceAnalysis
 from app.services.geo_service import compute_distance_km
 
@@ -96,7 +97,7 @@ def compute_features(
         db.query(func.count(LoginEvent.id))
         .filter(
             LoginEvent.user_id == user_id,
-            LoginEvent.success == False,
+            LoginEvent.failure_reason == "INVALID_PASSWORD",
             LoginEvent.created_at >= t_15m,
             LoginEvent.created_at < now,
         )
@@ -106,7 +107,7 @@ def compute_features(
         db.query(func.count(LoginEvent.id))
         .filter(
             LoginEvent.user_id == user_id,
-            LoginEvent.success == False,
+            LoginEvent.failure_reason == "INVALID_PASSWORD",
             LoginEvent.created_at >= t_1h,
             LoginEvent.created_at < now,
         )
@@ -139,6 +140,8 @@ def compute_features(
         .filter(
             LoginEvent.user_id == user_id,
             LoginEvent.success == True,
+            ~LoginEvent.risk_assessment.has(RiskAssessment.decision == "block"),
+            (~LoginEvent.mfa_required | LoginEvent.mfa_completed),
             LoginEvent.created_at >= t_30d,
             LoginEvent.created_at < now,
         )
@@ -243,7 +246,9 @@ def compute_features(
     return FeatureVector(
         failed_attempts_15min=failed_15m,
         failed_attempts_1h=failed_1h,
-        is_new_device=int(device_analysis.is_new_device),
+        is_new_device=int(device_analysis.is_new_device or not any(
+            event.fingerprint_hash == device_analysis.fingerprint_hash for event in historical
+        )),
         is_new_ip=is_new_ip,
         is_new_ip_subnet=is_new_ip_subnet,
         login_hour_sin=login_hour_sin,

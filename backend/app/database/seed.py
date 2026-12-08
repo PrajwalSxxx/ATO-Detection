@@ -66,7 +66,7 @@ ANOMALOUS_IPS = [
 ]
 
 
-def seed_database(db: Session = None) -> None:
+def seed_database(db: Session = None, *, settings_only: bool = False) -> None:
     """Seed users, default settings, and 500 historical login events."""
     from app.database.init_db import init_db
     init_db()
@@ -90,6 +90,10 @@ def seed_database(db: Session = None) -> None:
                 )
                 db.add(setting)
         db.flush()
+
+        if settings_only:
+            db.commit()
+            return
 
         # 2. Seed Users (idempotent)
         user_objs = {}

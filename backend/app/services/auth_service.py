@@ -13,7 +13,7 @@ from app.core.exceptions import (
     AccountLockedError,
     AccountDisabledError,
 )
-from app.core.security import timing_safe_verify, create_access_token, hash_password
+from app.core.security import timing_safe_verify, start_session, hash_password
 from app.models.user import User
 from app.models.login_event import LoginEvent
 from app.models.risk import RiskAssessment
@@ -72,8 +72,9 @@ def process_login(
         # Log failed attempt with telemetry
         if user:
             user.failed_login_count = (user.failed_login_count or 0) + 1
-            if user.failed_login_count >= 10:
+            if user.failed_login_count >= 3 and not is_simulation:
                 user.is_locked = True
+                user.active_session_id = "revoked"
             db.add(user)
             fail_telemetry = parse_telemetry(user_agent)
             evt = _create_login_event(
@@ -93,20 +94,15 @@ def process_login(
         raise InvalidCredentialsError()
 
     # Account status
+    if settings.APP_ENV == "production" and not user.phone_verified:
+        raise AccountDisabledError("Verify your registered mobile number before signing in.")
     if not user.is_active:
         raise AccountDisabledError()
     if user.is_locked:
-        if user.locked_until and user.locked_until > now:
-            raise AccountLockedError()
-        else:
-            # Unlock if lockout period expired
-            user.is_locked = False
-            user.failed_login_count = 0
-            db.add(user)
+        raise AccountLockedError("Account blocked. Contact an administrator.")
 
     # Reset failed count on successful credential validation
     user.failed_login_count = 0
-    user.last_login_at = now
     db.add(user)
 
     # Telemetry & geo
@@ -146,10 +142,15 @@ def process_login(
     if ip_trust_status == "unverified" and final_decision == "block":
         final_decision = "mfa"
 
+    if final_decision == "block" and features.country_changed and not is_simulation and geo.get("provider") != "mock":
+        user.is_locked = True
+        user.active_session_id = "revoked"
+
     # Create login event
     evt = _create_login_event(
         user.id, ip_address, user_agent,
-        success=True, failure_reason=None, now=now,
+        success=(final_decision == "allow"),
+        failure_reason={"mfa": "MFA_PENDING", "block": "RISK_BLOCK"}.get(final_decision), now=now,
         fingerprint_hash=telemetry.fingerprint_hash,
         browser=telemetry.browser_name,
         browser_version=telemetry.browser_version,
@@ -178,7 +179,7 @@ def process_login(
         prev_country=getattr(features, "prev_country", None),
         prev_city=getattr(features, "prev_city", None),
         geo_distance_km=features.geo_distance_km,
-        impossible_travel=bool(getattr(features, "impossible_travel", False)),
+        impossible_travel=bool(features.impossible_travel_flag),
         is_simulated=is_simulation,
     )
     db.add(evt)
@@ -205,7 +206,7 @@ def process_login(
             "is_new_ip": features.is_new_ip,
             "geo_distance_km": features.geo_distance_km,
             "country_changed": features.country_changed,
-            "impossible_travel": getattr(features, "impossible_travel", False),
+            "impossible_travel": bool(features.impossible_travel_flag),
             "is_vpn": geo.get("is_vpn", False),
             "is_tor": geo.get("is_tor", False),
         }),
@@ -213,12 +214,23 @@ def process_login(
     db.add(risk_rec)
 
     # Create alert if needed
-    create_alert_for_risk(db, user.id, evt.id, risk_result)
+    network_alert = bool(evt.is_vpn or evt.is_proxy or evt.is_tor)
+    context = f"Account {user.email}. Exit IP country: {evt.country or 'Unknown'}. IP source: {ip_source}."
+    if is_simulation or geo.get("provider") == "mock":
+        context = "Simulated network data. " + context
+    create_alert_for_risk(db, user.id, evt.id, risk_result, network_alert=network_alert, context=context)
 
-    # Audit log
+    if final_decision == "allow":
+        user.last_login_at = now
+    token = start_session(user, evt.id) if final_decision == "allow" and not is_simulation else None
+    audit_event, audit_status = {
+        "allow": ("LOGIN_SUCCESS", "success"),
+        "mfa": ("LOGIN_CHALLENGED", "pending"),
+        "block": ("LOGIN_BLOCKED", "failure"),
+    }[final_decision]
     write_audit_log(
-        db, "LOGIN_SUCCESS", user_id=user.id, ip_address=ip_address,
-        user_agent=user_agent, status="success",
+        db, audit_event, user_id=user.id, ip_address=ip_address,
+        user_agent=user_agent, status=audit_status,
         details={"risk_level": risk_result.level, "decision": final_decision},
     )
 
@@ -255,7 +267,7 @@ def process_login(
                 "prev_city": getattr(features, "prev_city", None),
                 "distance_km": features.geo_distance_km,
                 "speed_kmh": getattr(features, "calculated_speed_kmh", 0.0),
-                "impossible_travel": bool(getattr(features, "impossible_travel", False)),
+                "impossible_travel": bool(features.impossible_travel_flag),
             },
             "threats": {
                 "is_vpn": bool(geo.get("is_vpn", False)),
@@ -280,7 +292,7 @@ def process_login(
             "mfa": {
                 "required": bool(final_decision == "mfa"),
                 "phone_masked": mask_phone_number(user.phone_number) if user and user.phone_number else None,
-                "delivery_status": "mock_delivered" if settings.SMS_PROVIDER == "mock" else "sent",
+                "delivery_status": "pending" if final_decision == "mfa" else None,
             },
             "is_simulated": is_simulation,
         }
@@ -306,14 +318,13 @@ def process_login(
         "city": geo.get("city"),
     }
 
-    if final_decision == "allow":
-        token = create_access_token({"sub": user.id, "email": user.email, "role": user.role})
+    if token:
         result["access_token"] = token
         result["token_type"] = "bearer"
     elif final_decision == "mfa":
         result["mfa_required"] = True
         result["message"] = "MFA verification required"
-    else:  # block
+    elif final_decision == "block":
         result["blocked"] = True
         result["message"] = "Login blocked due to high risk"
 

@@ -16,6 +16,8 @@ class User(Base):
     role = Column(String(50), nullable=False, default="user")
     is_active = Column(Boolean, default=True, nullable=False)
     is_locked = Column(Boolean, default=False, nullable=False)
+    active_session_id = Column(String(36), nullable=True)
+    failed_otp_count = Column(Integer, default=0, nullable=False)
     failed_login_count = Column(Integer, default=0, nullable=False)
     locked_until = Column(DateTime(timezone=True), nullable=True)
     last_login_at = Column(DateTime(timezone=True), nullable=True)

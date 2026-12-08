@@ -1,0 +1,77 @@
+services:
+  edge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Set the public DNS hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    networks:
+      edge_net:
+        ipv4_address: 172.29.83.2
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    networks: [edge_net]
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    user: "65534:65534"
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=172.29.83.2 --no-access-log
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql+psycopg://ato:${POSTGRES_PASSWORD:?Set a random URL-safe database password}@db:5432/ato
+      SECRET_KEY: ${SECRET_KEY:?Set a random signing key}
+      CORS_ORIGINS: '["https://${DOMAIN}"]'
+      DEV_PUBLIC_IP_DISCOVERY: "false"
+      TRUSTED_PROXIES: '[]'
+      IP_INTELLIGENCE_API_KEY: ${IP_INTELLIGENCE_API_KEY:?Set the IP-API Pro key}
+      SMS_PROVIDER: ${SMS_PROVIDER:?Choose twilio or fast2sms}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
+      TWILIO_MESSAGING_SERVICE_SID: ${TWILIO_MESSAGING_SERVICE_SID:-}
+      FAST2SMS_API_KEY: ${FAST2SMS_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json,urllib.request; assert json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=4))['status']=='healthy'"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+    networks: [edge_net, data_net]
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ato
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ato
+    volumes:
+      - production_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ato -d ato"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [data_net]
+networks:
+  edge_net:
+    ipam:
+      config:
+        - subnet: 172.29.83.0/24
+  data_net:
+    internal: true
+volumes:
+  production_data:
+  certificates:

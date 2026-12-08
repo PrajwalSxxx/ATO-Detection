@@ -56,6 +56,9 @@ def create_mfa_challenge(
     """
     now = datetime.now(timezone.utc)
 
+    if user.is_locked:
+        raise AccountLockedError("Account blocked. Contact an administrator.")
+
     # Determine destination phone
     if purpose == "registration_verify":
         phone_to_send = target_phone or user.phone_number
@@ -69,7 +72,7 @@ def create_mfa_challenge(
 
     masked_phone = mask_phone_number(phone_to_send)
 
-    # Check cooldown — look for a recent non-expired challenge
+    # Check cooldown â€” look for a recent non-expired challenge
     recent = (
         db.query(MFAVerification)
         .filter(
@@ -111,6 +114,9 @@ def create_mfa_challenge(
         purpose=purpose,
     )
 
+    if not sms_res.success:
+        raise MFAInvalidError("SMS provider could not send the verification code.")
+
     mfa = MFAVerification(
         id=str(uuid.uuid4()),
         user_id=user.id,
@@ -141,7 +147,7 @@ def create_mfa_challenge(
     db.flush()
 
     # Redact raw OTP in production logs
-    if settings.APP_ENV != "production":
+    if settings.APP_ENV != "production" and sms_res.provider == "mock":
         print(f"[MFA OTP] Sent to {masked_phone} ({purpose}) via {sms_res.provider}: {plain_otp}")
 
     return MFAChallengeResult(
@@ -158,6 +164,7 @@ def verify_mfa_challenge(
     user: User,
     plain_otp: str,
     purpose: str = "login_mfa",
+    login_event_id: Optional[str] = None,
 ) -> bool:
     """
     Verify the submitted OTP against the latest pending challenge.
@@ -178,7 +185,9 @@ def verify_mfa_challenge(
         .first()
     )
 
-    if not mfa:
+    if user.is_locked:
+        raise AccountLockedError("Account blocked. Contact an administrator.")
+    if not mfa or mfa.login_event_id != login_event_id:
         raise MFAInvalidError("No active OTP challenge found. Please request a new OTP.")
 
     exp = _to_utc(mfa.expires_at)
@@ -196,13 +205,20 @@ def verify_mfa_challenge(
     db.add(mfa)
 
     if not verify_otp_hash(plain_otp, mfa.otp_hash):
-        remaining = settings.MFA_MAX_ATTEMPTS - mfa.attempts
+        user.failed_otp_count = (user.failed_otp_count or 0) + 1
+        if user.failed_otp_count >= 2:
+            user.is_locked = True
+            user.active_session_id = "revoked"
+            mfa.is_expired = True
+            raise AccountLockedError("Too many failed OTP attempts. Contact an administrator.")
+        remaining = min(2 - user.failed_otp_count, settings.MFA_MAX_ATTEMPTS - mfa.attempts)
         if remaining <= 0:
             mfa.is_expired = True
             db.add(mfa)
             raise AccountLockedError("Too many failed OTP attempts. Please request a new OTP.")
         raise MFAInvalidError(f"Invalid OTP. {remaining} attempt(s) remaining.")
 
+    user.failed_otp_count = 0
     # Mark as used
     mfa.is_used = True
     mfa.verified_at = now

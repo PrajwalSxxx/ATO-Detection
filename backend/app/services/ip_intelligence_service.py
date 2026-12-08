@@ -204,7 +204,12 @@ def _fetch_from_ip_api(ip_str: str) -> Optional[IPIntelligenceResult]:
 
     try:
         with httpx.Client(timeout=timeout) as client:
-            resp = client.get(url)
+            if settings.APP_ENV == "production":
+                url = url.replace("http://ip-api.com/", "https://pro.ip-api.com/")
+                resp = client.get(url, params={"key": settings.IP_INTELLIGENCE_API_KEY,
+                                              "fields": url.split("fields=", 1)[1]})
+            else:
+                resp = client.get(url)
             if resp.status_code != 200:
                 print(f"[IPIntelligence] ip-api HTTP {resp.status_code} for {ip_str}")
                 return None
@@ -260,7 +265,7 @@ def _fetch_from_ip_api(ip_str: str) -> Optional[IPIntelligenceResult]:
         print(f"[IPIntelligence] ip-api timeout ({timeout}s) for {ip_str}")
         return None
     except Exception as e:
-        print(f"[IPIntelligence] ip-api lookup error for {ip_str}: {e}")
+        print(f"[IPIntelligence] ip-api lookup error for {ip_str}: {type(e).__name__}")
         return None
 
 

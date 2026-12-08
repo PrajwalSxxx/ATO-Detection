@@ -8,22 +8,8 @@
  */
 
 export async function discoverClientPublicIP(timeoutMs = 2500) {
-  // 1. Try our own backend discovery proxy
-  try {
-    const res = await fetch('/api/system/client-ip', {
-      signal: AbortSignal.timeout(timeoutMs),
-    })
-    if (res.ok) {
-      const data = await res.json()
-      if (data?.discovered_public_ip) {
-        return data.discovered_public_ip
-      }
-    }
-  } catch (err) {
-    // Continue to external discovery
-  }
-
-  // 2. Direct external lookup (goes out through the Turbo VPN adapter if active)
+  // Localhost requests bypass the browser VPN. Resolve its public exit directly.
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) return null
   try {
     const res = await fetch('https://api64.ipify.org?format=json', {
       signal: AbortSignal.timeout(timeoutMs),

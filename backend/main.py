@@ -32,8 +32,8 @@ from app.api.routes import (
 async def lifespan(app: FastAPI):
     """Application lifecycle events: initialize DB, seed sample data, and load ML model."""
     print(f"[{settings.APP_NAME}] Starting up...")
-    init_db()
-    seed_database()
+    settings.validate_production()
+    seed_database(settings_only=settings.APP_ENV == "production")
     model_registry.load_model()
 
     try:
@@ -42,6 +42,8 @@ async def lifespan(app: FastAPI):
         pass
 
     if not model_registry.model_loaded:
+        if settings.APP_ENV == "production":
+            raise RuntimeError("Trained model unavailable")
         print("[startup] ML model not found. Training model now...")
         try:
             import sys

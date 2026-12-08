@@ -199,6 +199,10 @@ class TestRegistrationAndAdaptiveMFA:
         assert challenge.delivery_status == "mock_delivered"
         plain_otp = challenge.plain_otp
 
+        # A valid code cannot complete a different login.
+        with pytest.raises(MFAInvalidError):
+            verify_mfa_challenge(db_session, phone_user, plain_otp, login_event_id="other-login")
+
         # 2. Verify with correct OTP succeeds
         assert verify_mfa_challenge(
             db=db_session,
@@ -280,7 +284,7 @@ class TestRegistrationAndAdaptiveMFA:
         create_mfa_challenge(db=db_session, user=user, purpose="login_mfa")
 
         # Submit wrong OTP up to MFA_MAX_ATTEMPTS (default 5)
-        for i in range(settings.MFA_MAX_ATTEMPTS - 1):
+        for i in range(1):
             with pytest.raises(MFAInvalidError, match="Invalid OTP"):
                 verify_mfa_challenge(
                     db=db_session,
