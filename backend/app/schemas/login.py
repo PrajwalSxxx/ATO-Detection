@@ -7,6 +7,8 @@ from typing import Optional, List, Any
 class LoginEventSchema(BaseModel):
     id: str
     user_id: str
+    username: Optional[str] = None
+    user_email: Optional[str] = None
     ip_address: str
     ip_source: Optional[str] = "direct"
     ip_trust_status: Optional[str] = "verified"
@@ -47,6 +49,9 @@ class LoginEventSchema(BaseModel):
     geo_distance_km: Optional[float] = 0.0
     impossible_travel: Optional[bool] = False
     is_simulated: Optional[bool] = False
+    risk_score: Optional[float] = None
+    risk_level: Optional[str] = None
+    decision: Optional[str] = None
     created_at: datetime
 
     @field_serializer("created_at")

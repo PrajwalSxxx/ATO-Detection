@@ -19,9 +19,12 @@ export function LoginEventsTable({
       label: 'User',
       render: (_, row) => (
         <div className="flex flex-col">
-          <span className="font-semibold text-text-primary truncate max-w-[140px]">
-            {row.username || row.user_email || row.user_id || 'Unknown'}
+          <span className="font-semibold text-text-primary truncate max-w-[180px]">
+            {row.username?.trim() || row.user_email?.trim() || row.user_id || 'Unknown'}
           </span>
+          {row.username?.trim() && row.user_email?.trim() && (
+            <span className="text-[10px] text-text-muted truncate max-w-[180px]">{row.user_email}</span>
+          )}
           {row.is_simulated && (
             <span className="text-[10px] text-accent font-medium">SIMULATED</span>
           )}
@@ -192,6 +195,7 @@ export function LoginEventsTable({
       label: 'Risk Score',
       sortable: true,
       render: (val) => {
+        if (val === null || val === undefined) return <span className="text-xs text-text-muted">Not assessed</span>
         const score = Number(val) || 0
         const color = getRiskColorByScore(score)
         return (
@@ -215,16 +219,18 @@ export function LoginEventsTable({
     {
       key: 'risk_level',
       label: 'Risk',
-      render: (val, row) => (
-        <RiskBadge level={val} score={row.risk_score} size="sm" />
-      ),
+      render: (val, row) => val
+        ? <RiskBadge level={val} score={row.risk_score} size="sm" />
+        : <span className="text-xs text-text-muted">Not assessed</span>,
     },
     {
       key: 'decision',
       label: 'Decision / MFA',
       render: (val, row) => (
         <div className="flex flex-col gap-1 items-start">
-          <DecisionBadge decision={val || 'ALLOW'} size="sm" />
+          {['ALLOW', 'BLOCK', 'REQUIRE_MFA', 'MFA'].includes(String(val || '').toUpperCase())
+            ? <DecisionBadge decision={String(val).toUpperCase() === 'MFA' ? 'REQUIRE_MFA' : val} size="sm" />
+            : <Badge variant={val === 'FAILED' || !row.success ? 'danger' : 'default'} size="sm">{val === 'FAILED' || !row.success ? 'Failed' : 'Not assessed'}</Badge>}
           {row.mfa_phone_masked && (
             <span className="text-[10px] font-mono text-text-muted">
               {row.mfa_phone_masked}

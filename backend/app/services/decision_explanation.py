@@ -57,6 +57,11 @@ def explain_decision(
         if failure_reason == "account_locked":
             return "The account is temporarily blocked, so no session was granted."
 
+    if decision_key == "failed":
+        return "This sign-in failed before a risk assessment was recorded, so no session was granted."
+    if decision_key in {"not_assessed", "not assessed"}:
+        return "No risk assessment was recorded for this sign-in event."
+
     if decision_key == "block":
         lead = "TrustLeaf blocked this sign-in because its risk was above the blocking threshold."
     elif decision_key == "mfa":

@@ -1,6 +1,8 @@
 """Security alerts API routes."""
 from typing import Optional
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db_session, analyst_or_admin_required
@@ -51,12 +53,90 @@ def get_unresolved_count(
     _auth=Depends(analyst_or_admin_required),
 ):
     """Get unresolved (open or investigating) alert count."""
+    unresolved = SecurityAlert.status.in_(["open", "investigating"])
     count = (
         db.query(SecurityAlert)
-        .filter(SecurityAlert.status.in_(["open", "investigating"]))
+        .filter(unresolved)
         .count()
     )
-    return {"count": count}
+    severity_counts = dict(
+        db.query(func.lower(SecurityAlert.severity), func.count(SecurityAlert.id))
+        .filter(unresolved)
+        .group_by(func.lower(SecurityAlert.severity))
+        .all()
+    )
+    return {"count": count, "high": severity_counts.get("high", 0), "critical": severity_counts.get("critical", 0)}
+
+
+@router.post("/resolve-all")
+def resolve_all_alerts(
+    db: Session = Depends(get_db_session),
+    current_user=Depends(analyst_or_admin_required),
+):
+    """Resolve all active alerts that existed when this action was requested."""
+    clicked_at = datetime.now(timezone.utc)
+    active = SecurityAlert.status.in_(["open", "investigating"])
+    eligible = (active, SecurityAlert.created_at < clicked_at)
+    counts = db.query(
+        func.sum(case((SecurityAlert.status == "open", 1), else_=0)),
+        func.sum(case((SecurityAlert.status == "investigating", 1), else_=0)),
+    ).filter(*eligible).one()
+    open_count = int(counts[0] or 0)
+    investigating_count = int(counts[1] or 0)
+    resolved_count = open_count + investigating_count
+
+    db.query(SecurityAlert).filter(*eligible).update({
+        SecurityAlert.status: "resolved",
+        SecurityAlert.resolved_by: current_user.get("sub"),
+        SecurityAlert.resolved_at: clicked_at,
+        SecurityAlert.resolution_note: "Bulk resolved",
+        SecurityAlert.updated_at: clicked_at,
+    }, synchronize_session=False)
+
+    write_audit_log(
+        db,
+        "ALERTS_BULK_RESOLVED",
+        user_id=current_user.get("sub"),
+        resource_type="SecurityAlert",
+        status="success",
+        details={
+            "resolved_count": resolved_count,
+            "open_count": open_count,
+            "investigating_count": investigating_count,
+            "clicked_at": clicked_at.isoformat(),
+        },
+    )
+    db.commit()
+
+    unresolved_filter = SecurityAlert.status.in_(["open", "investigating"])
+    remaining_count = db.query(SecurityAlert).filter(unresolved_filter).count()
+    remaining_severity_counts = dict(
+        db.query(func.lower(SecurityAlert.severity), func.count(SecurityAlert.id))
+        .filter(unresolved_filter)
+        .group_by(func.lower(SecurityAlert.severity))
+        .all()
+    )
+    remaining_open_alerts = db.query(SecurityAlert).filter_by(status="open").order_by(
+        SecurityAlert.created_at.desc()
+    ).limit(5).all()
+    return {
+        "resolved_count": resolved_count,
+        "resolved_by": current_user.get("sub"),
+        "open_count": open_count,
+        "investigating_count": investigating_count,
+        "cutoff": clicked_at.isoformat().replace("+00:00", "Z"),
+        "remaining_count": remaining_count,
+        "remaining_high": remaining_severity_counts.get("high", 0),
+        "remaining_critical": remaining_severity_counts.get("critical", 0),
+        "remaining_open_alerts": [{
+            "id": alert.id,
+            "title": alert.title,
+            "description": alert.description,
+            "severity": alert.severity,
+            "status": alert.status,
+            "created_at": alert.created_at.isoformat() if alert.created_at else None,
+        } for alert in remaining_open_alerts],
+    }
 
 
 @router.get("/{alert_id}", response_model=AlertResponse)

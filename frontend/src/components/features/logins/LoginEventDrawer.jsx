@@ -52,13 +52,24 @@ export function LoginEventDrawer({ isOpen, onClose, event }) {
 
   if (!currentEvent) return null
 
-  const riskScore = currentEvent.risk_score !== undefined ? Number(currentEvent.risk_score) : 0
+  const hasRiskAssessment = (currentEvent.risk_score !== null && currentEvent.risk_score !== undefined)
+    || Boolean(currentEvent.risk_level)
+  const riskScore = hasRiskAssessment && currentEvent.risk_score !== null && currentEvent.risk_score !== undefined
+    ? Number(currentEvent.risk_score)
+    : 0
   const reasons = currentEvent.reasons || currentEvent.risk_factors || []
-  const decisionKey = String(currentEvent.decision || currentEvent.risk?.decision || 'allow').toLowerCase()
+  const rawDecision = currentEvent.decision || currentEvent.risk?.decision
+    || (currentEvent.success === false ? 'FAILED' : 'NOT_ASSESSED')
+  const decisionKey = String(rawDecision).toLowerCase()
   const isBlocked = decisionKey === 'block'
+  const isFailed = decisionKey === 'failed'
   const requiresMfa = decisionKey === 'mfa' || decisionKey === 'require_mfa'
   const decisionExplanation = currentEvent.explanation || currentEvent.decision_explanation || currentEvent.risk?.explanation
-    || (decisionKey === 'block'
+    || (isFailed
+      ? 'This sign-in failed before a risk assessment was recorded, so no session was granted.'
+      : decisionKey === 'not_assessed'
+      ? 'No risk assessment was recorded for this sign-in event.'
+      : decisionKey === 'block'
       ? 'TrustLeaf blocked this sign-in because its risk was above the blocking threshold.'
       : decisionKey === 'mfa' || decisionKey === 'require_mfa'
       ? 'TrustLeaf requested additional verification before granting access.'
@@ -153,16 +164,18 @@ export function LoginEventDrawer({ isOpen, onClose, event }) {
       title: 'ML & Behavioral Anomaly Evaluation',
       timestamp: rawTimestamp,
       icon: FileCode,
-      description: `Risk engine evaluated device, IP geolocation, and behavioral features. Score: ${riskScore.toFixed(1)}/100.`,
+      description: hasRiskAssessment
+        ? `Risk engine evaluated device, IP geolocation, and behavioral features. Score: ${riskScore.toFixed(1)}/100.`
+        : 'No risk assessment was recorded for this sign-in event.',
       nodeClass: 'border-ink text-ink',
     },
     {
-      title: `Decision Executed: ${currentEvent.decision || 'ALLOW'}`,
+      title: `Decision Executed: ${rawDecision}`,
       timestamp: rawTimestamp,
-      icon: isBlocked ? ShieldAlert : ShieldCheck,
+      icon: isBlocked || isFailed ? ShieldAlert : ShieldCheck,
       description: decisionExplanation,
       nodeClass:
-        isBlocked
+        isBlocked || isFailed
           ? 'border-danger text-danger'
           : requiresMfa
           ? 'border-warning text-warning'
@@ -181,7 +194,9 @@ export function LoginEventDrawer({ isOpen, onClose, event }) {
       <div className="space-y-6 pb-6 text-ink">
         {/* Top Risk & Decision Card */}
         <div className="bg-paper-sunken border border-line-soft rounded-[10px] p-5 flex flex-col sm:flex-row items-center justify-between gap-6">
-          <RiskGauge score={riskScore} size={140} strokeWidth={10} />
+          {hasRiskAssessment
+            ? <RiskGauge score={riskScore} size={140} strokeWidth={10} />
+            : <div className="w-[140px] h-[140px] shrink-0 rounded-full border border-dashed border-line-soft flex flex-col items-center justify-center text-ink-3"><span className="font-serif text-3xl">—</span><span className="text-[10px] font-mono uppercase">Not assessed</span></div>}
 
           <div className="flex-1 space-y-3 w-full">
             <div>
@@ -189,7 +204,9 @@ export function LoginEventDrawer({ isOpen, onClose, event }) {
                 Decision Outcome
               </div>
               <div className="mt-1">
-                <DecisionBadge decision={currentEvent.decision || 'ALLOW'} size="lg" />
+                {['ALLOW', 'BLOCK', 'REQUIRE_MFA', 'MFA'].includes(String(rawDecision).toUpperCase())
+                  ? <DecisionBadge decision={String(rawDecision).toUpperCase() === 'MFA' ? 'REQUIRE_MFA' : rawDecision} size="lg" />
+                  : <Badge variant={isFailed || currentEvent.success === false ? 'danger' : 'default'} size="lg">{isFailed || currentEvent.success === false ? 'Failed' : 'Not assessed'}</Badge>}
               </div>
             </div>
 
@@ -198,10 +215,10 @@ export function LoginEventDrawer({ isOpen, onClose, event }) {
                 Risk Classification
               </div>
               <div className="mt-1">
-                <RiskBadge
+                {hasRiskAssessment ? <RiskBadge
                   level={currentEvent.risk_level || (riskScore > 70 ? 'HIGH' : riskScore > 30 ? 'MEDIUM' : 'LOW')}
                   score={riskScore}
-                />
+                /> : <span className="text-xs text-ink-3">Not assessed</span>}
               </div>
             </div>
 
@@ -246,7 +263,7 @@ export function LoginEventDrawer({ isOpen, onClose, event }) {
           </h4>
           {reasons.length === 0 ? (
             <p className="text-xs text-ink-2 bg-paper-sunken p-3 rounded-[6px] border border-line-soft">
-              No elevated risk factors detected for this login attempt.
+              {hasRiskAssessment ? 'No elevated risk factors detected for this login attempt.' : 'Risk factors were not assessed for this event.'}
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">
@@ -301,8 +318,11 @@ export function LoginEventDrawer({ isOpen, onClose, event }) {
             <div className="p-3 bg-paper-sunken rounded-[6px] border border-line-soft">
               <span className="text-ink-3 block text-[10px] font-mono uppercase">User Account</span>
               <span className="font-medium text-ink mt-0.5 block truncate">
-                {currentEvent.username || currentEvent.user_email || currentEvent.user_id || 'Unknown'}
+                {currentEvent.username?.trim() || currentEvent.user_email?.trim() || currentEvent.user_id || 'Unknown'}
               </span>
+              {currentEvent.username?.trim() && currentEvent.user_email?.trim() && (
+                <span className="text-[10px] text-ink-3 mt-0.5 block truncate">{currentEvent.user_email}</span>
+              )}
             </div>
 
             <div className="p-3 bg-paper-sunken rounded-[6px] border border-line-soft">

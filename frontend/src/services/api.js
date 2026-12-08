@@ -170,6 +170,7 @@ export const getAlertDetail = (id) => api.get(`/alerts/${id}`)
 export const updateAlertStatus = (id, data) =>
   api.patch(`/alerts/${id}/status`, data)
 export const getUnresolvedAlertCount = () => api.get('/alerts/count/unresolved')
+export const resolveAllAlerts = () => api.post('/alerts/resolve-all')
 
 // ─── Devices ───────────────────────────────────────────────────────────────
 export const getDevices = (params) => api.get('/devices', { params })

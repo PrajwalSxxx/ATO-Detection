@@ -30,6 +30,8 @@ import { useQuery } from '@tanstack/react-query'
 import { getAlerts, getSystemHealth } from '@/services/api'
 import { formatRelativeTime } from '@/utils/formatters'
 import { ROUTES } from '@/constants/routes'
+import { BulkResolveAlertsControl } from '@/components/features/alerts/BulkResolveAlertsControl'
+import { useUnresolvedAlertSummary } from '@/hooks/useAlerts'
 
 export function TopBar() {
   const { user, logout } = useAuth()
@@ -67,6 +69,7 @@ export function TopBar() {
   // Close menus on click outside
   useEffect(() => {
     const handleClickOutside = (e) => {
+      if (e.target.closest?.('.bulk-resolve-alert-modal')) return
       if (alertsRef.current && !alertsRef.current.contains(e.target)) {
         setAlertsOpen(false)
       }
@@ -102,7 +105,7 @@ export function TopBar() {
     queryKey: ['recent-unresolved-alerts'],
     queryFn: async () => {
       try {
-        const { data } = await getAlerts({ status: 'open', limit: 5 })
+        const { data } = await getAlerts({ status: 'open', page_size: 5 })
         return data?.items || []
       } catch {
         return []
@@ -112,6 +115,8 @@ export function TopBar() {
   })
 
   const alerts = alertsData || []
+  const { data: alertSummary } = useUnresolvedAlertSummary()
+  const unresolvedCount = Number(alertSummary?.count || 0)
   const isHealthy = healthData?.status === 'healthy' || healthData?.database === 'connected'
 
   const handleLogout = async () => {
@@ -209,9 +214,9 @@ export function TopBar() {
             aria-label="View notifications"
           >
             <Bell className="w-4 h-4" />
-            {alerts.length > 0 && (
+            {unresolvedCount > 0 && (
               <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-ink text-paper text-[10px] font-mono font-bold flex items-center justify-center border border-paper shadow-xs">
-                {alerts.length}
+                {unresolvedCount}
               </span>
             )}
           </button>
@@ -225,7 +230,7 @@ export function TopBar() {
                   <div className="w-1.5 h-1.5 rounded-full border border-ink/70" />
                   <div className="w-1.5 h-1.5 rounded-full border border-ink/70" />
                   <span className="ml-2 font-mono text-[11px] font-semibold text-ink uppercase tracking-wider">
-                    Unresolved Alerts ({alerts.length})
+                    Unresolved Alerts ({unresolvedCount})
                   </span>
                 </div>
                 <Link
@@ -237,10 +242,14 @@ export function TopBar() {
                 </Link>
               </div>
 
+              <div className="px-3 py-2 border-b border-line-soft flex justify-end">
+                <BulkResolveAlertsControl compact />
+              </div>
+
               <div className="max-h-80 overflow-y-auto divide-y divide-line-soft">
                 {alerts.length === 0 ? (
                   <div className="p-6 text-center text-xs text-ink-3 font-mono">
-                    Zero open alerts right now
+                    No open alerts in the notification list
                   </div>
                 ) : (
                   alerts.map((alert) => (

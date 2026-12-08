@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Tabs } from '@/components/ui/Tabs'
 import { StatusBadge } from '@/components/ui/Badge'
 import { useAlerts } from '@/hooks/useAlerts'
+import { BulkResolveAlertsControl } from '@/components/features/alerts/BulkResolveAlertsControl'
 import { formatDateTime } from '@/utils/formatters'
 import { notify } from '@/components/ui/Toast'
 import {
@@ -116,6 +117,7 @@ export default function AlertsPage() {
             >
               Refresh
             </Button>
+            <BulkResolveAlertsControl />
           </div>
         }
       />

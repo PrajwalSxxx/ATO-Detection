@@ -1,6 +1,7 @@
 """Login events and simulation API routes."""
 from typing import Optional
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db_session, admin_required, analyst_or_admin_required, any_authenticated
@@ -19,32 +20,107 @@ from app.services.decision_explanation import explain_decision
 router = APIRouter(prefix="/logins", tags=["logins"])
 
 
+def _display_decision(event: LoginEvent, risk: Optional[RiskAssessment]) -> str:
+    if not risk:
+        return "FAILED" if not event.success else "NOT_ASSESSED"
+    value = (risk.decision or "").strip().lower()
+    return {"allow": "ALLOW", "mfa": "REQUIRE_MFA", "require_mfa": "REQUIRE_MFA", "block": "BLOCK"}.get(value, value.upper() or "NOT_ASSESSED")
+
+
 @router.get("", response_model=LoginEventListResponse)
 def list_login_events(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     user_id: Optional[str] = None,
     success: Optional[bool] = None,
+    search: Optional[str] = Query(None, max_length=200),
+    risk_level: Optional[str] = Query(None, max_length=30),
+    decision: Optional[str] = Query(None, max_length=30),
+    is_simulated: Optional[bool] = None,
+    sort_by: str = Query("created_at", max_length=40),
+    sort_dir: str = Query("desc", max_length=4),
     db: Session = Depends(get_db_session),
     _auth=Depends(analyst_or_admin_required),
 ):
     """List paginated login events with optional filtering."""
-    query = db.query(LoginEvent).filter(LoginEvent.ledger_hidden == False)
+    query = (
+        db.query(
+            LoginEvent,
+            User.full_name.label("username"),
+            User.email.label("user_email"),
+            RiskAssessment,
+        )
+        .outerjoin(User, LoginEvent.user_id == User.id)
+        .outerjoin(RiskAssessment, LoginEvent.id == RiskAssessment.login_event_id)
+        .filter(LoginEvent.ledger_hidden == False)
+    )
 
     if user_id:
         query = query.filter(LoginEvent.user_id == user_id)
     if success is not None:
         query = query.filter(LoginEvent.success == success)
 
+    if search and search.strip():
+        needle = f"%{search.strip()}%"
+        query = query.filter(or_(
+            User.full_name.ilike(needle),
+            User.email.ilike(needle),
+            LoginEvent.ip_address.ilike(needle),
+            LoginEvent.fingerprint_hash.ilike(needle),
+            LoginEvent.browser.ilike(needle),
+            LoginEvent.os.ilike(needle),
+            LoginEvent.device_category.ilike(needle),
+            LoginEvent.user_agent.ilike(needle),
+        ))
+    if risk_level and risk_level.strip().lower() not in {"all", "any"}:
+        query = query.filter(func.lower(RiskAssessment.risk_level) == risk_level.strip().lower())
+    if decision and decision.strip().upper() not in {"ALL", "ANY"}:
+        decision_key = decision.strip().lower()
+        decision_key = {"require_mfa": "mfa", "failed": "failed", "not_assessed": "not_assessed"}.get(decision_key, decision_key)
+        if decision_key == "failed":
+            query = query.filter(RiskAssessment.id.is_(None), LoginEvent.success == False)
+        elif decision_key == "not_assessed":
+            query = query.filter(RiskAssessment.id.is_(None), LoginEvent.success == True)
+        else:
+            query = query.filter(func.lower(RiskAssessment.decision) == decision_key)
+    if is_simulated is not None:
+        query = query.filter(LoginEvent.is_simulated == is_simulated)
+
     total = query.count()
     total_pages = max(1, (total + page_size - 1) // page_size)
 
-    items = (
-        query.order_by(LoginEvent.created_at.desc())
+    sort_columns = {
+        "created_at": LoginEvent.created_at,
+        "timestamp": LoginEvent.created_at,
+        "risk_score": RiskAssessment.risk_score,
+        "risk_level": RiskAssessment.risk_level,
+        "decision": RiskAssessment.decision,
+        "username": User.full_name,
+        "name": User.full_name,
+        "user_email": User.email,
+        "email": User.email,
+        "ip_address": LoginEvent.ip_address,
+        "device": LoginEvent.fingerprint_hash,
+    }
+    sort_column = sort_columns.get(sort_by.strip().lower(), LoginEvent.created_at)
+    direction = sort_dir.strip().lower()
+    sort_expression = sort_column.asc() if direction == "asc" else sort_column.desc()
+    rows = (
+        query.order_by(sort_expression.nullslast(), LoginEvent.created_at.desc(), LoginEvent.id.asc())
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all()
     )
+    items = []
+    for event, username, user_email, risk in rows:
+        schema = LoginEventSchema.model_validate(event)
+        items.append(schema.model_copy(update={
+            "username": username,
+            "user_email": user_email,
+            "risk_score": risk.risk_score if risk else None,
+            "risk_level": risk.risk_level if risk else None,
+            "decision": _display_decision(event, risk),
+        }))
 
     return LoginEventListResponse(
         items=items,
@@ -75,16 +151,21 @@ def get_login_event_detail(
     _auth=Depends(analyst_or_admin_required),
 ):
     """Get full login event details including risk assessment."""
-    event = db.query(LoginEvent).filter(LoginEvent.id == event_id).first()
-    if not event:
+    row = (
+        db.query(LoginEvent, User.full_name, User.email, RiskAssessment)
+        .outerjoin(User, LoginEvent.user_id == User.id)
+        .outerjoin(RiskAssessment, LoginEvent.id == RiskAssessment.login_event_id)
+        .filter(LoginEvent.id == event_id)
+        .first()
+    )
+    if not row:
         raise ResourceNotFoundError("Login event not found")
-
-    risk = db.query(RiskAssessment).filter(RiskAssessment.login_event_id == event_id).first()
+    event, username, user_email, risk = row
 
     import json
     from datetime import timezone
     risk_dict = None
-    decision = risk.decision if risk else ("mfa" if event.mfa_required else "allow" if event.success else "block")
+    decision = _display_decision(event, risk)
     reason_list = []
     if risk:
         created_at_utc = risk.created_at
@@ -101,6 +182,7 @@ def get_login_event_detail(
             "features_snapshot": json.loads(risk.features_snapshot) if risk.features_snapshot else {},
             "created_at": created_at_utc.astimezone(timezone.utc).isoformat().replace("+00:00", "Z") if created_at_utc else None,
         }
+        risk_dict["decision"] = decision
         reason_list = risk_dict["reasons"]
         risk_dict["explanation"] = explain_decision(decision, reason_list, event.failure_reason)
 
@@ -113,6 +195,8 @@ def get_login_event_detail(
         "event": {
             "id": event.id,
             "user_id": event.user_id,
+            "username": username,
+            "user_email": user_email,
             "ip_address": event.ip_address,
             "ip_source": getattr(event, "ip_source", "direct"),
             "ip_trust_status": getattr(event, "ip_trust_status", "verified"),
@@ -155,8 +239,15 @@ def get_login_event_detail(
             "is_simulated": getattr(event, "is_simulated", False),
             "created_at": evt_created_at_str,
             "decision": decision,
+            "risk_score": risk.risk_score if risk else None,
+            "risk_level": risk.risk_level if risk else None,
             "explanation": explain_decision(decision, reason_list, event.failure_reason),
         },
+        "username": username,
+        "user_email": user_email,
+        "risk_score": risk.risk_score if risk else None,
+        "risk_level": risk.risk_level if risk else None,
+        "decision": decision,
         "risk_assessment": risk_dict,
         "decision_explanation": explain_decision(decision, reason_list, event.failure_reason),
     }
