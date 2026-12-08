@@ -1,4 +1,4 @@
-# AI-Based Identity Attack & Account Takeover (ATO) Detection Platform
+# TrustLeaf
 
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)
@@ -319,7 +319,7 @@ git remote add origin https://github.com/PrajwalSxxx/ATO-Detection.git
 git add .
 
 # 4. Commit with a structured message
-git commit -m "feat: complete AI-ATO Detection platform with Paper & Ink design system"
+git commit -m "feat: complete TrustLeaf with Paper & Ink design system"
 
 # 5. Push to GitHub main branch
 git push -u origin main

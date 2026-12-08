@@ -71,9 +71,9 @@ class SMSService:
         now = time.time()
 
         if purpose == "registration_verify":
-            body_text = f"Your ATO-Detection registration verification code is: {plain_otp}. Valid for {settings.MFA_OTP_EXPIRE_MINUTES} mins."
+            body_text = f"Your TrustLeaf registration verification code is: {plain_otp}. Valid for {settings.MFA_OTP_EXPIRE_MINUTES} mins."
         else:
-            body_text = f"Your ATO-Detection security verification code is: {plain_otp}. Valid for {settings.MFA_OTP_EXPIRE_MINUTES} mins. Do not share."
+            body_text = f"Your TrustLeaf security verification code is: {plain_otp}. Valid for {settings.MFA_OTP_EXPIRE_MINUTES} mins. Do not share."
 
         # Dispatch based on provider
         if self.provider == "twilio":

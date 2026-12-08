@@ -242,7 +242,7 @@ export default function SettingsPage() {
             <div className="space-y-3 text-xs max-w-xl text-ink font-mono">
               <div className="flex items-center justify-between py-2 border-b border-line-soft">
                 <span className="text-ink-3">Platform:</span>
-                <span className="font-semibold text-ink">AI-ATO Sentinel Enterprise</span>
+                <span className="font-semibold text-ink">TrustLeaf Enterprise</span>
               </div>
               <div className="flex items-center justify-between py-2 border-b border-line-soft">
                 <span className="text-ink-3">Frontend Version:</span>

@@ -1,4 +1,4 @@
-# Deploying AI-ATO Sentinel
+# Deploying TrustLeaf
 
 Use the production Compose file on a single Linux host with Docker Compose, persistent storage, a public DNS hostname pointing to the host, and inbound TCP ports 80 and 443. The default docker-compose.yml starts the development stack. Start production with a fresh database. Existing PostgreSQL installations need a reviewed schema migration and a backup before upgrading.
 

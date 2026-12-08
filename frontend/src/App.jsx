@@ -62,8 +62,12 @@ function ProtectedRoute({ children }) {
 }
 
 // Public Route Guard (prevents logged in users from seeing login)
-function PublicRoute({ children }) {
+function PublicRoute({ children, finishSignIn = false }) {
   const { isAuthenticated, isLoading } = useAuth()
+  const enteredAsGuest = React.useRef(false)
+  React.useEffect(() => {
+    if (!isLoading && !isAuthenticated) enteredAsGuest.current = true
+  }, [isLoading, isAuthenticated])
 
   if (isLoading) {
     return (
@@ -73,7 +77,7 @@ function PublicRoute({ children }) {
     )
   }
 
-  if (isAuthenticated) {
+  if (isAuthenticated && !(finishSignIn && enteredAsGuest.current)) {
     return <Navigate to={ROUTES.DASHBOARD} replace />
   }
 
@@ -90,7 +94,7 @@ export default function App() {
           <Route
             path={ROUTES.LOGIN}
             element={
-              <PublicRoute>
+              <PublicRoute finishSignIn>
                 <LoginPage />
               </PublicRoute>
             }

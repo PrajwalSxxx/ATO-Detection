@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react'
+import { Mail, Lock, Eye, EyeOff, Check } from 'lucide-react'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 
@@ -11,7 +11,7 @@ const loginSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 })
 
-export function LoginForm({ onSubmit, isLoading = false, serverError, initialValues }) {
+export function LoginForm({ onSubmit, isLoading = false, serverError, signedIn = false, initialValues }) {
   const [showPassword, setShowPassword] = useState(false)
 
   const {
@@ -49,7 +49,8 @@ export function LoginForm({ onSubmit, isLoading = false, serverError, initialVal
       )}
 
       <Input
-        label="Work Email"
+        label="Email"
+        autoComplete="username"
         type="email"
         placeholder="you@example.com"
         leftIcon={<Mail className="w-4 h-4" />}
@@ -60,6 +61,7 @@ export function LoginForm({ onSubmit, isLoading = false, serverError, initialVal
 
       <Input
         label="Password"
+        autoComplete="current-password"
         type={showPassword ? 'text' : 'password'}
         placeholder="••••••••••••"
         leftIcon={<Lock className="w-4 h-4" />}
@@ -78,15 +80,21 @@ export function LoginForm({ onSubmit, isLoading = false, serverError, initialVal
         {...register('password')}
       />
 
+      <details className="leaf-recovery">
+        <summary>Forgot password?</summary>
+        <p>Contact your workspace administrator for help recovering access to your account.</p>
+      </details>
+
       <Button
         type="submit"
         variant="primary"
         size="lg"
-        isLoading={isLoading}
+        isLoading={isLoading && !signedIn}
+        disabled={signedIn}
         className="w-full mt-2"
-        rightIcon={<ArrowRight className="w-4 h-4" />}
+        leftIcon={signedIn && <Check className="w-4 h-4" />}
       >
-        Sign in
+        {signedIn ? 'Signed in' : isLoading ? 'Signing in…' : 'Sign in'}
       </Button>
     </form>
   )

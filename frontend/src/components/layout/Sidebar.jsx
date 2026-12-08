@@ -13,7 +13,6 @@ import {
   Cpu,
   ChevronLeft,
   ChevronRight,
-  ShieldCheck,
 } from 'lucide-react'
 import { cn } from '../ui/Button'
 import { Tooltip } from '../ui/Tooltip'
@@ -92,12 +91,12 @@ export function Sidebar() {
       <div className="h-16 px-4 border-b border-line-soft flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3 overflow-hidden">
           <div className="w-8 h-8 rounded-[6px] border border-ink bg-paper-raised flex items-center justify-center text-ink shrink-0 shadow-sm">
-            <ShieldCheck className="w-4 h-4 stroke-[1.75]" />
+            <img src="/trustleaf.svg" className="w-7 h-7" alt="TrustLeaf" />
           </div>
           {!isCollapsed && (
             <div className="flex flex-col truncate animate-in fade-in duration-150">
               <span className="text-sm font-semibold tracking-tight text-ink">
-                AI-ATO <span className="font-serif italic font-normal text-ink">Sentinel</span>
+                TrustLeaf
               </span>
               <span className="text-[10px] text-ink-3 uppercase font-mono tracking-wider">
                 Detection Platform

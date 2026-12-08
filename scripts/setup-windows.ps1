@@ -1,4 +1,4 @@
-﻿# AI-ATO Detection Platform - Windows Setup Script
+# TrustLeaf - Windows Setup Script
 # Run from project root: .\scripts\setup-windows.ps1
 
 param(
@@ -8,7 +8,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-Write-Host "=== AI-ATO Detection Platform Setup ===" -ForegroundColor Cyan
+Write-Host "=== TrustLeaf Setup ===" -ForegroundColor Cyan
 Write-Host "Working directory: $(Get-Location)" -ForegroundColor Gray
 
 # --- Prerequisite checks ---

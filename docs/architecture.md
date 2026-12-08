@@ -1,7 +1,7 @@
 # System Architecture & Technical Design
 
 > [!NOTE]
-> This document details the software architecture, runtime topology, data flow, and honest operational boundaries of the AI-ATO Detection Platform.
+> This document details the software architecture, runtime topology, data flow, and honest operational boundaries of the TrustLeaf.
 
 ---
 

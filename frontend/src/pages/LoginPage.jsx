@@ -1,14 +1,11 @@
 import './LoginPage.css'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion'
 import {
   Lock,
   Phone,
   ShieldCheck,
-  Fingerprint,
-  MapPin,
-  Smartphone,
   UserPlus,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
@@ -33,6 +30,13 @@ export default function LoginPage() {
   const [mfaData, setMfaData] = useState(null)
   const [registrationData, setRegistrationData] = useState(null)
   const [blockedReferenceId, setBlockedReferenceId] = useState('')
+
+  const [signedIn, setSignedIn] = useState(false)
+  useEffect(() => {
+    if (!signedIn) return
+    const timer = window.setTimeout(() => navigate(ROUTES.DASHBOARD, { replace: true }), 500)
+    return () => window.clearTimeout(timer)
+  }, [signedIn, navigate])
 
   const handleLoginSubmit = async (formData) => {
     setIsLoading(true)
@@ -70,8 +74,8 @@ export default function LoginPage() {
       const isBlock = rawDecision === 'BLOCK' || !!response.blocked
 
       if (isAllow) {
+        setSignedIn(true)
         notify.success('Authentication successful')
-        navigate(ROUTES.DASHBOARD)
       } else if (isMFA) {
         setMfaData({
           email: formData.email,
@@ -222,27 +226,19 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="entry-page">
-      <div className="entry-background" aria-hidden="true">
-        <div className="entry-image-layer" />
-      </div>
-
-      <header className="entry-topbar">
-        <div className="entry-brand">
-          <span className="entry-brand-mark"><ShieldCheck /></span>
-          <span className="entry-brand-copy">
-            <strong>AI-ATO Sentinel</strong>
-            <small>IDENTITY THREAT DETECTION</small>
-          </span>
+    <MotionConfig reducedMotion="user">
+    <main className="leaf-login">
+      <aside className="leaf-panel">
+        <a href="/" className="leaf-wordmark"><img src="/trustleaf.svg" alt="" />TrustLeaf</a>
+        <div className="leaf-emblem" aria-hidden="true">
+          <svg viewBox="0 0 100 100"><use href="/trustleaf.svg#emblem" /></svg>
+          <i/><i/><i/>
         </div>
-        <div className="entry-topbar-detail">
-          <span className="entry-status-dot" />
-          <span>RISK-AWARE ACCESS</span>
-        </div>
-      </header>
-
-      <div className="entry-panel">
-        <div className="entry-form">
+        <p>Your account<br/><em>stays yours.</em></p>
+      </aside>
+      <div className="leaf-form-side">
+        <a href="/" className="leaf-wordmark leaf-mobile"><img src="/trustleaf.svg" alt="" />TrustLeaf</a>
+        <div className="leaf-card" data-error={Boolean(serverError)}>
           <AnimatePresence mode="wait">
             {step === 'login' && (
               <motion.div
@@ -253,20 +249,19 @@ export default function LoginPage() {
                 transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
               >
                 <section>
-                  <div className="entry-card">
-                    <div className="entry-mark" aria-hidden="true"><ShieldCheck /></div>
-                    <span className="entry-eyebrow">SECURE ACCOUNT ACCESS</span>
-                    <div className="mb-5 entry-heading">
+                  <div className="p-6">
+                    <div className="mb-5 leaf-heading">
                       <h2 className="text-2xl font-serif font-normal text-ink">
                         Welcome back
                       </h2>
                       <p className="text-xs text-ink-2 mt-1">
-                        Sign in to monitor and protect identity access.
+                        Sign in to your TrustLeaf account.
                       </p>
                     </div>
 
                     <LoginForm
                       onSubmit={handleLoginSubmit}
+                      signedIn={signedIn}
                       isLoading={isLoading}
                       serverError={serverError}
                     />
@@ -488,12 +483,7 @@ export default function LoginPage() {
           </AnimatePresence>
         </div>
       </div>
-      <div className="entry-policy" aria-label="Risk response options">
-        <span className="entry-policy-label">RISK RESPONSE</span>
-        <span className="entry-policy-chip policy-allow">ALLOW</span>
-        <span className="entry-policy-chip policy-verify">VERIFY</span>
-        <span className="entry-policy-chip policy-block">BLOCK</span>
-      </div>
     </main>
+    </MotionConfig>
   )
 }

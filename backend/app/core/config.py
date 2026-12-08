@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     # App
     APP_ENV: str = "development"
-    APP_NAME: str = "AI-ATO Detection Platform"
+    APP_NAME: str = "TrustLeaf"
     APP_VERSION: str = "1.0.0"
 
     # CORS
