@@ -221,10 +221,21 @@ export default function LoginPage() {
   return (
     <main className="entry-page">
       <aside className="entry-landscape" aria-hidden="true">
+        <div className="entry-aurora" />
         <div className="entry-sun" />
+        <div className="entry-cloud cloud-left" />
+        <div className="entry-cloud cloud-right" />
+        <div className="entry-lightfield">
+          <i /><i /><i /><i /><i /><i /><i /><i />
+        </div>
         <div className="entry-ridge ridge-far" />
         <div className="entry-ridge ridge-mid" />
         <div className="entry-ridge ridge-near" />
+        <div className="entry-art-note">
+          <span className="entry-art-kicker"><i /> A MOMENT FOR YOURSELF</span>
+          <p>A little space<br />to focus.</p>
+          <span className="entry-art-caption">Take a breath and settle in.</span>
+        </div>
       </aside>
       <div className="entry-panel">
         <div className="entry-form">
@@ -232,14 +243,16 @@ export default function LoginPage() {
             {step === 'login' && (
               <motion.div
                 key="login-form"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                initial={{ opacity: 0, y: 18, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -8, scale: 0.99 }}
+                transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
               >
                 <section>
-                  <div className="p-6">
-                    <div className="mb-5">
+                  <div className="entry-card">
+                    <div className="entry-mark" aria-hidden="true"><i /><i /><i /><i /></div>
+                    <span className="entry-eyebrow">YOUR PERSONAL SPACE</span>
+                    <div className="mb-5 entry-heading">
                       <h2 className="text-2xl font-serif font-normal text-ink">
                         Welcome back
                       </h2>
@@ -278,10 +291,10 @@ export default function LoginPage() {
             {step === 'register' && (
               <motion.div
                 key="register-form"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                initial={{ opacity: 0, y: 18, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -8, scale: 0.99 }}
+                transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
               >
                 <section>
                   <div className="p-6">
@@ -320,10 +333,10 @@ export default function LoginPage() {
             {step === 'register_verify' && (
               <motion.div
                 key="register-verify-step"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                initial={{ opacity: 0, y: 18, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -8, scale: 0.99 }}
+                transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
               >
                 <section>
                   <div className="p-6 text-center space-y-5">
@@ -390,10 +403,10 @@ export default function LoginPage() {
             {step === 'mfa' && (
               <motion.div
                 key="mfa-step"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                initial={{ opacity: 0, y: 18, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -8, scale: 0.99 }}
+                transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
               >
                 <section>
                   <div className="p-6 text-center space-y-5">
@@ -460,7 +473,7 @@ export default function LoginPage() {
                 initial={{ opacity: 0, scale: 0.98 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.98 }}
-                transition={{ duration: 0.18 }}
+                transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
               >
                 <BlockedState
                   referenceId={blockedReferenceId}
