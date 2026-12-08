@@ -53,6 +53,7 @@ export function Sidebar() {
         { label: 'Dashboard', icon: LayoutDashboard, path: ROUTES.DASHBOARD },
         { label: 'Login Activity', icon: Activity, path: ROUTES.LOGIN_ACTIVITY },
         { label: 'Threat Detection', icon: ShieldAlert, path: ROUTES.THREAT_DETECTION },
+        { label: 'Campaigns', icon: ShieldAlert, path: ROUTES.CAMPAIGNS },
         { label: 'Risk Analytics', icon: BarChart3, path: ROUTES.RISK_ANALYTICS },
       ],
     },

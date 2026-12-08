@@ -11,6 +11,9 @@ from app.core.exceptions import (
     AccountLockedError,
     UserAlreadyExistsError,
 )
+from slowapi.errors import RateLimitExceeded
+from app.services.campaign_service import notify_campaigns, record_failure
+from app.services.telemetry_service import parse_telemetry
 from app.core.rate_limit import limiter
 from app.core.security import start_session, decode_token, get_current_user, hash_password
 from app.models.login_event import LoginEvent
@@ -182,13 +185,25 @@ def verify_registration_otp(
 
 
 @router.post("/login", response_model=LoginResponse)
-@limiter.limit(settings.RATE_LIMIT_LOGIN)
 def login(
     request: Request,
     response: Response,
     body: LoginRequest,
     db: Session = Depends(get_db_session),
 ):
+    try:
+        return _limited_login(request=request, response=response, body=body, db=db)
+    except RateLimitExceeded:
+        telemetry = parse_telemetry(request.headers.get("User-Agent"), body.device_fingerprint)
+        updates = record_failure(db, body.email, _get_client_ip(request), telemetry.fingerprint_hash,
+                                 "rate_limited", device_present=bool(body.device_fingerprint))
+        db.commit()
+        notify_campaigns(updates)
+        raise
+
+
+@limiter.limit(settings.RATE_LIMIT_LOGIN)
+def _limited_login(request: Request, response: Response, body: LoginRequest, db: Session):
     """Authenticate user with adaptive risk-based authentication."""
     client_ip_info = resolve_client_ip(request, client_reported_ip=body.client_reported_ip)
     ua = request.headers.get("User-Agent", "Unknown")
@@ -201,6 +216,7 @@ def login(
         ua,
         device_fingerprint=body.device_fingerprint,
         device_category=body.device_category,
+        campaign_ip=_get_client_ip(request),
         ip_source=client_ip_info.source,
         ip_trust_status=client_ip_info.trust_status,
     )
@@ -275,7 +291,11 @@ def verify_mfa(
             status="failure",
             details={"error": str(err)},
         )
+        updates = record_failure(db, user.email, _get_client_ip(request),
+                                 login_event.fingerprint_hash or parse_telemetry(request.headers.get("User-Agent")).fingerprint_hash,
+                                 "mfa_failed", device_present=False)
         db.commit()
+        notify_campaigns(updates)
         raise
 
     # Mark login event as completed

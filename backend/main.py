@@ -21,6 +21,7 @@ from app.api.routes import (
     risk,
     users,
     alerts,
+    campaigns,
     devices,
     settings as settings_router,
     audit,
@@ -93,6 +94,7 @@ app.include_router(dashboard.router, prefix="/api")
 app.include_router(logins.router, prefix="/api")
 app.include_router(risk.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
+app.include_router(campaigns.router, prefix="/api")
 app.include_router(alerts.router, prefix="/api")
 app.include_router(devices.router, prefix="/api")
 app.include_router(settings_router.router, prefix="/api")

@@ -20,6 +20,7 @@ const LoginActivityPage = lazy(() => import('@/pages/LoginActivityPage'))
 const ThreatDetectionPage = lazy(() => import('@/pages/ThreatDetectionPage'))
 const RiskAnalyticsPage = lazy(() => import('@/pages/RiskAnalyticsPage'))
 const UsersPage = lazy(() => import('@/pages/UsersPage'))
+const CampaignsPage = lazy(() => import('@/pages/CampaignsPage'))
 const AlertsPage = lazy(() => import('@/pages/AlertsPage'))
 const DevicesPage = lazy(() => import('@/pages/DevicesPage'))
 const AuditLogsPage = lazy(() => import('@/pages/AuditLogsPage'))
@@ -113,6 +114,7 @@ export default function App() {
             <Route path={ROUTES.THREAT_DETECTION} element={<ThreatDetectionPage />} />
             <Route path={ROUTES.RISK_ANALYTICS} element={<RiskAnalyticsPage />} />
             <Route path={ROUTES.USERS} element={<UsersPage />} />
+            <Route path={ROUTES.CAMPAIGNS} element={<CampaignsPage />} />
             <Route path={ROUTES.ALERTS} element={<AlertsPage />} />
             <Route path={ROUTES.DEVICES} element={<DevicesPage />} />
             <Route path={ROUTES.AUDIT_LOGS} element={<AuditLogsPage />} />

@@ -17,6 +17,8 @@ from app.core.security import timing_safe_verify, start_session, hash_password
 from app.models.user import User
 from app.models.login_event import LoginEvent
 from app.models.risk import RiskAssessment
+from fastapi import HTTPException
+from app.services.campaign_service import active_sources, notify_campaigns, password_delay, record_failure
 from app.services.telemetry_service import parse_telemetry
 from app.services.geo_service import get_geo
 from app.services.device_service import get_or_create_device
@@ -46,6 +48,7 @@ def process_login(
     ip_source: str = "direct",
     ip_trust_status: str = "verified",
     is_simulation: bool = False,
+    campaign_ip: Optional[str] = None,
 ) -> dict:
     """
     Full login decision pipeline:
@@ -64,26 +67,38 @@ def process_login(
     now = datetime.now(timezone.utc)
     user = get_user_by_email(db, email)
 
+    telemetry = parse_telemetry(user_agent, device_fingerprint, device_category)
+    campaign_ip = campaign_ip or ip_address
+    clock = now.replace(tzinfo=None)
+    def failure(reason):
+        return record_failure(db, email, campaign_ip, telemetry.fingerprint_hash, reason,
+                              device_present=bool(device_fingerprint), simulated=is_simulation, now=clock)
+
+    def reject(reason, error):
+        ids = failure(reason)
+        db.commit()
+        notify_campaigns(ids)
+        raise error
+
+    if not is_simulation and password_delay(db, email, clock):
+        reject("cooldown", HTTPException(status_code=429, detail="Please wait briefly before trying again."))
+
     # Timing-safe credential check
     stored_hash = user.hashed_password if user else None
     password_ok = timing_safe_verify(password, stored_hash)
 
     if not user or not password_ok:
-        # Log failed attempt with telemetry
+        ids = failure("invalid_password")
         if user:
             user.failed_login_count = (user.failed_login_count or 0) + 1
-            if user.failed_login_count >= 3 and not is_simulation:
-                user.is_locked = True
-                user.active_session_id = "revoked"
             db.add(user)
-            fail_telemetry = parse_telemetry(user_agent)
             evt = _create_login_event(
                 user.id, ip_address, user_agent, success=False,
-                failure_reason="INVALID_PASSWORD", now=now,
+                failure_reason="INVALID_PASSWORD", now=now, fingerprint_hash=telemetry.fingerprint_hash,
                 ip_source=ip_source, ip_trust_status=ip_trust_status,
-                browser=fail_telemetry.browser_name, browser_version=fail_telemetry.browser_version,
-                os=fail_telemetry.os_name, os_version=fail_telemetry.os_version,
-                device_category=fail_telemetry.device_category,
+                browser=telemetry.browser_name, browser_version=telemetry.browser_version,
+                os=telemetry.os_name, os_version=telemetry.os_version,
+                device_category=telemetry.device_category,
                 is_simulated=is_simulation,
             )
             db.add(evt)
@@ -91,26 +106,22 @@ def process_login(
                             user_agent=user_agent, status="failure",
                             details={"reason": "invalid_password"})
         db.commit()
+        notify_campaigns(ids)
         raise InvalidCredentialsError()
 
     # Account status
     if settings.APP_ENV == "production" and not user.phone_verified:
-        raise AccountDisabledError("Verify your registered mobile number before signing in.")
+        reject("unverified", AccountDisabledError("Verify your registered mobile number before signing in."))
     if not user.is_active:
-        raise AccountDisabledError()
+        reject("disabled", AccountDisabledError())
     if user.is_locked:
-        raise AccountLockedError("Account blocked. Contact an administrator.")
+        reject("locked", AccountLockedError("Account blocked. Contact an administrator."))
 
     # Reset failed count on successful credential validation
     user.failed_login_count = 0
     db.add(user)
 
     # Telemetry & geo
-    telemetry = parse_telemetry(
-        user_agent,
-        client_fingerprint=device_fingerprint,
-        client_device_category=device_category,
-    )
     geo = get_geo(ip_address, is_simulation=is_simulation)
 
     # Device analysis
@@ -141,6 +152,12 @@ def process_login(
     final_decision = risk_result.decision
     if ip_trust_status == "unverified" and final_decision == "block":
         final_decision = "mfa"
+
+    if final_decision == "allow" and active_sources(
+        db, campaign_ip, telemetry.fingerprint_hash if device_fingerprint else None, clock, is_simulation
+    ).first():
+        final_decision = "mfa"
+    campaign_updates = failure("risk_block") if final_decision == "block" else set()
 
     if final_decision == "block" and features.country_changed and not is_simulation and geo.get("provider") != "mock":
         user.is_locked = True
@@ -235,6 +252,8 @@ def process_login(
     )
 
     db.commit()
+
+    notify_campaigns(campaign_updates)
 
     # Real-time WebSocket Broadcast to Admin Dashboard
     try:

@@ -97,6 +97,7 @@ export default function AlertsPage() {
         description="Investigate flagged account anomalies, impossible velocity events, and credential stuffing attacks."
         actions={
           <div className="flex items-center gap-2">
+            <a className="text-sm underline" href="/campaigns">Campaign alerts</a>
             {isFiltered && (
               <Button
                 variant="ghost"

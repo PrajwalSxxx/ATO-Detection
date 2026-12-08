@@ -17,6 +17,7 @@ export function useSecurityEventStream(options = {}) {
   const [status, setStatus] = useState('disconnected') // 'connecting' | 'connected' | 'reconnecting' | 'polling' | 'disconnected'
   const [lastEvent, setLastEvent] = useState(null)
 
+  const [campaignRevision, setCampaignRevision] = useState(0)
   const wsRef = useRef(null)
   const reconnectTimerRef = useRef(null)
   const pollTimerRef = useRef(null)
@@ -94,6 +95,10 @@ export function useSecurityEventStream(options = {}) {
           const payload = JSON.parse(messageEvent.data)
           if (payload.type === 'security_event' && payload.event) {
             const newEvt = payload.event
+            if (newEvt.type === 'campaign_update') {
+              setCampaignRevision(value => value + 1)
+              return
+            }
             setLastEvent(newEvt)
             setEvents((prev) => {
               // Deduplicate by event_id
@@ -166,6 +171,7 @@ export function useSecurityEventStream(options = {}) {
 
   return {
     events,
+    campaignRevision,
     status,
     isConnected: status === 'connected',
     isPolling: status === 'polling',
