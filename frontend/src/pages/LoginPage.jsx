@@ -223,57 +223,24 @@ export default function LoginPage() {
 
   return (
     <main className="entry-page">
-      <aside className="entry-landscape" aria-hidden="true">
-        <div className="entry-art-brand">
-          <div className="entry-art-symbol"><ShieldCheck /></div>
-          <div className="entry-art-brand-copy">
+      <div className="entry-background" aria-hidden="true">
+        <div className="entry-image-layer" />
+      </div>
+
+      <header className="entry-topbar">
+        <div className="entry-brand">
+          <span className="entry-brand-mark"><ShieldCheck /></span>
+          <span className="entry-brand-copy">
             <strong>AI-ATO Sentinel</strong>
-            <span>IDENTITY THREAT DETECTION</span>
-          </div>
-          <span className="entry-art-index">AUTH / 01</span>
+            <small>IDENTITY THREAT DETECTION</small>
+          </span>
         </div>
-        <div className="entry-mesh" />
-        <div className="entry-aurora" />
-        <div className="entry-sun" />
-        <div className="entry-cloud cloud-left" />
-        <div className="entry-cloud cloud-right" />
-        <div className="entry-starfield"><i /><i /><i /><i /><i /><i /><i /><i /></div>
-        <div className="entry-horizon horizon-far" />
-        <div className="entry-horizon horizon-mid" />
-        <div className="entry-horizon horizon-near" />
-        <div className="entry-glow glow-blue" />
-        <div className="entry-glow glow-teal" />
-        <div className="entry-orbit orbit-outer"><i /><i /><i /></div>
-        <div className="entry-orbit orbit-inner"><i /><i /></div>
-        <div className="entry-link link-device" />
-        <div className="entry-link link-location" />
-        <div className="entry-link link-behavior" />
-        <div className="entry-core">
-          <div className="entry-core-icon"><ShieldCheck /></div>
-          <span>IDENTITY</span>
-          <strong>Risk analysis</strong>
+        <div className="entry-topbar-detail">
+          <span className="entry-status-dot" />
+          <span>RISK-AWARE ACCESS</span>
         </div>
-        <div className="entry-signal signal-device">
-          <Smartphone /><span>DEVICE</span><i />
-        </div>
-        <div className="entry-signal signal-location">
-          <MapPin /><span>LOCATION</span><i />
-        </div>
-        <div className="entry-signal signal-behavior">
-          <Fingerprint /><span>BEHAVIOR</span><i />
-        </div>
-        <div className="entry-art-note">
-          <span className="entry-art-kicker"><i /> RISK-BASED AUTHENTICATION</span>
-          <p>Every sign-in,<br />read in context.</p>
-          <span className="entry-art-caption">Device. Location. Behavior. One risk decision.</span>
-        </div>
-        <div className="entry-art-footer">
-          <span className="decision-label">RISK POLICY</span>
-          <span className="decision-chip allow-chip">ALLOW</span>
-          <span className="decision-chip verify-chip">VERIFY</span>
-          <span className="decision-chip block-chip">BLOCK</span>
-        </div>
-      </aside>
+      </header>
+
       <div className="entry-panel">
         <div className="entry-form">
           <AnimatePresence mode="wait">
@@ -288,7 +255,7 @@ export default function LoginPage() {
                 <section>
                   <div className="entry-card">
                     <div className="entry-mark" aria-hidden="true"><ShieldCheck /></div>
-                    <span className="entry-eyebrow">IDENTITY SECURITY PLATFORM</span>
+                    <span className="entry-eyebrow">SECURE ACCOUNT ACCESS</span>
                     <div className="mb-5 entry-heading">
                       <h2 className="text-2xl font-serif font-normal text-ink">
                         Welcome back
@@ -520,6 +487,12 @@ export default function LoginPage() {
             )}
           </AnimatePresence>
         </div>
+      </div>
+      <div className="entry-policy" aria-label="Risk response options">
+        <span className="entry-policy-label">RISK RESPONSE</span>
+        <span className="entry-policy-chip policy-allow">ALLOW</span>
+        <span className="entry-policy-chip policy-verify">VERIFY</span>
+        <span className="entry-policy-chip policy-block">BLOCK</span>
       </div>
     </main>
   )
