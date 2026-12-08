@@ -1,15 +1,9 @@
+import './LoginPage.css'
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  CheckCircle2,
-  AlertTriangle,
-  ShieldAlert,
-  ChevronDown,
-  ChevronUp,
-  Cpu,
   Lock,
-  ArrowRight,
   Phone,
   ShieldCheck,
   UserPlus,
@@ -20,8 +14,6 @@ import { LoginForm } from '@/components/features/auth/LoginForm'
 import { RegisterForm } from '@/components/features/auth/RegisterForm'
 import { OTPInput } from '@/components/features/auth/OTPInput'
 import { BlockedState } from '@/components/features/auth/BlockedState'
-import { LoginHeroIllustration } from '@/assets/illustrations/LoginHeroIllustration'
-import { WindowFrame } from '@/components/ui/WindowFrame'
 import { ROUTES } from '@/constants/routes'
 import { notify } from '@/components/ui/Toast'
 import { getDeviceFingerprint } from '@/utils/fingerprint'
@@ -38,16 +30,6 @@ export default function LoginPage() {
   const [mfaData, setMfaData] = useState(null)
   const [registrationData, setRegistrationData] = useState(null)
   const [blockedReferenceId, setBlockedReferenceId] = useState('')
-  const [showDemoAccounts, setShowDemoAccounts] = useState(true)
-  const [selectedAccount, setSelectedAccount] = useState(null)
-
-  // Seeded demo accounts matching backend database
-  const demoAccounts = [
-    { email: 'admin@ato-platform.com', pass: 'Admin@SecurePass123', role: 'System Admin' },
-    { email: 'analyst@ato-platform.com', pass: 'Analyst@SecurePass123', role: 'Security Analyst' },
-    { email: 'user1@test.com', pass: 'User@SecurePass123', role: 'Alice Johnson (MFA)' },
-    { email: 'user2@test.com', pass: 'User@SecurePass123', role: 'Bob Smith' },
-  ]
 
   const handleLoginSubmit = async (formData) => {
     setIsLoading(true)
@@ -237,103 +219,15 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-paper flex flex-col lg:flex-row text-ink selection:bg-ink selection:text-paper">
-      {/* Left Column: Platform Branding & Architecture Overview */}
-      <div className="lg:w-1/2 p-8 sm:p-12 lg:p-16 flex flex-col justify-between bg-paper border-b lg:border-b-0 lg:border-r border-line-soft relative">
-        {/* Top Header */}
-        <div className="relative z-10">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[6px] bg-paper-sunken border border-line-soft text-ink-2 text-xs font-mono mb-6">
-            <Cpu className="w-3.5 h-3.5 text-ink" />
-            <span>REAL-TIME_ISOLATION_FOREST_PIPELINE</span>
-          </div>
-
-          <h1 className="text-3xl sm:text-4xl font-serif font-normal tracking-tight text-ink">
-            AI-ATO Sentinel
-          </h1>
-          <p className="text-ink-2 mt-2.5 text-sm sm:text-base leading-relaxed max-w-lg">
-            High-throughput Account Takeover (ATO) defense platform combining Isolation Forest
-            anomaly scoring with deterministic security heuristics.
-          </p>
-        </div>
-
-        {/* Isometric Stacked Wireframe Architectural Illustration */}
-        <div className="my-8 border border-line-soft rounded-[12px] p-4 bg-paper-raised relative z-10 shadow-sm">
-          <div className="flex items-center justify-between pb-2 mb-2 border-b border-line-soft">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-ink-3 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-ink" />
-              LAYERED_EVALUATION_PLANE
-            </span>
-            <span className="text-[10px] font-mono text-ink bg-paper-sunken px-2 py-0.5 rounded-[4px] border border-line-soft font-medium">
-              3-TIER_ISOLATION
-            </span>
-          </div>
-          <div className="py-2">
-            <LoginHeroIllustration className="max-h-[180px] mx-auto" />
-          </div>
-        </div>
-
-        {/* Center: The 3 Decisions Explained */}
-        <div className="space-y-2.5 relative z-10">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-ink-3 font-semibold mb-2">
-            Automated Decision Outcomes
-          </div>
-
-          {/* ALLOW */}
-          <div className="flex items-start gap-3 p-3 rounded-[8px] bg-[#E6F1EA]/60 border border-[#2F7D5B]/30">
-            <div className="w-6 h-6 rounded-full bg-[#E6F1EA] border border-[#2F7D5B]/40 flex items-center justify-center text-[#2F7D5B] shrink-0 mt-0.5">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-            </div>
-            <div>
-              <div className="text-xs font-semibold text-[#2F7D5B] flex items-center gap-2">
-                ALLOW <span className="text-ink-3 font-mono font-normal text-[11px]">(Score 0–30)</span>
-              </div>
-              <p className="text-xs text-ink-2 mt-0.5">
-                Baseline behavioral profile verified. Session token issued immediately with frictionless access.
-              </p>
-            </div>
-          </div>
-
-          {/* REQUIRE_MFA */}
-          <div className="flex items-start gap-3 p-3 rounded-[8px] bg-[#F8EFD9]/60 border border-[#B7791F]/30">
-            <div className="w-6 h-6 rounded-full bg-[#F8EFD9] border border-[#B7791F]/40 flex items-center justify-center text-[#B7791F] shrink-0 mt-0.5">
-              <AlertTriangle className="w-3.5 h-3.5" />
-            </div>
-            <div>
-              <div className="text-xs font-semibold text-[#B7791F] flex items-center gap-2">
-                REQUIRE_MFA <span className="text-ink-3 font-mono font-normal text-[11px]">(Score 31–70)</span>
-              </div>
-              <p className="text-xs text-ink-2 mt-0.5">
-                New device fingerprint or off-hours deviation. Escalates to step-up OTP challenge.
-              </p>
-            </div>
-          </div>
-
-          {/* BLOCK */}
-          <div className="flex items-start gap-3 p-3 rounded-[8px] bg-[#F6E2DE]/60 border border-[#B3382C]/30">
-            <div className="w-6 h-6 rounded-full bg-[#F6E2DE] border border-[#B3382C]/40 flex items-center justify-center text-[#B3382C] shrink-0 mt-0.5">
-              <ShieldAlert className="w-3.5 h-3.5" />
-            </div>
-            <div>
-              <div className="text-xs font-semibold text-[#B3382C] flex items-center gap-2">
-                BLOCK <span className="text-ink-3 font-mono font-normal text-[11px]">(Score 71–100)</span>
-              </div>
-              <p className="text-xs text-ink-2 mt-0.5">
-                Known malicious ASN, credential spray velocity, or impossible travel speed. Immediate termination.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Footer info */}
-        <div className="text-xs text-ink-3 relative z-10 flex items-center justify-between border-t border-line-soft pt-4 mt-6 font-mono">
-          <span>Enterprise SecOps Edition</span>
-          <span>v2.4.0</span>
-        </div>
-      </div>
-
-      {/* Right Column: Dynamic Form Container */}
-      <div className="lg:w-1/2 p-6 sm:p-12 lg:p-16 flex flex-col items-center justify-center bg-paper-sunken/40">
-        <div className="w-full max-w-md">
+    <main className="entry-page">
+      <aside className="entry-landscape" aria-hidden="true">
+        <div className="entry-sun" />
+        <div className="entry-ridge ridge-far" />
+        <div className="entry-ridge ridge-mid" />
+        <div className="entry-ridge ridge-near" />
+      </aside>
+      <div className="entry-panel">
+        <div className="entry-form">
           <AnimatePresence mode="wait">
             {step === 'login' && (
               <motion.div
@@ -343,18 +237,14 @@ export default function LoginPage() {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.18 }}
               >
-                <WindowFrame
-                  title="AUTHENTICATION_GATEWAY"
-                  hardShadow
-                  className="w-full"
-                >
+                <section>
                   <div className="p-6">
                     <div className="mb-5">
                       <h2 className="text-2xl font-serif font-normal text-ink">
-                        Sign In
+                        Welcome back
                       </h2>
                       <p className="text-xs text-ink-2 mt-1">
-                        Enter your credentials to access the real-time security console.
+                        Sign in with your email and password.
                       </p>
                     </div>
 
@@ -362,7 +252,6 @@ export default function LoginPage() {
                       onSubmit={handleLoginSubmit}
                       isLoading={isLoading}
                       serverError={serverError}
-                      initialValues={selectedAccount}
                     />
 
                     {/* Register Option */}
@@ -377,56 +266,12 @@ export default function LoginPage() {
                         className="font-mono text-ink hover:underline font-semibold flex items-center gap-1.5 transition-colors"
                       >
                         <UserPlus className="w-3.5 h-3.5 text-ink-2" />
-                        Register with Mobile OTP
+                        Create an account
                       </button>
                     </div>
 
-                    {/* Demo Credentials Collapsible */}
-                    <div className="mt-6 border border-line-dashed rounded-[8px] bg-paper-sunken/50 overflow-hidden">
-                      <button
-                        type="button"
-                        onClick={() => setShowDemoAccounts(!showDemoAccounts)}
-                        className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-mono font-medium text-ink-2 hover:text-ink transition-colors text-left"
-                      >
-                        <span className="flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-ink" />
-                          Demo Credentials (1-Click Fill)
-                        </span>
-                        {showDemoAccounts ? (
-                          <ChevronUp className="w-4 h-4 text-ink-3" />
-                        ) : (
-                          <ChevronDown className="w-4 h-4 text-ink-3" />
-                        )}
-                      </button>
-
-                      {showDemoAccounts && (
-                        <div className="p-2.5 pt-0 border-t border-line-soft space-y-1.5 text-xs">
-                          {demoAccounts.map((acc) => (
-                            <button
-                              key={acc.email}
-                              type="button"
-                              onClick={() => {
-                                setSelectedAccount({ email: acc.email, password: acc.pass })
-                                notify.info(`Loaded ${acc.role} credentials`)
-                              }}
-                              className="w-full text-left p-2 rounded-[6px] bg-paper-raised hover:bg-paper-hover border border-line-soft hover:border-ink transition-all flex items-center justify-between font-mono text-[11px] group cursor-pointer"
-                            >
-                              <div className="truncate mr-2">
-                                <span className="text-ink font-medium block truncate">
-                                  {acc.email}
-                                </span>
-                                <span className="text-ink-3 text-[10px]">Pass: {acc.pass}</span>
-                              </div>
-                              <span className="text-ink bg-paper-sunken border border-line-soft px-1.5 py-0.5 rounded text-[10px] shrink-0 font-mono">
-                                {acc.role}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
                   </div>
-                </WindowFrame>
+                </section>
               </motion.div>
             )}
 
@@ -438,18 +283,14 @@ export default function LoginPage() {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.18 }}
               >
-                <WindowFrame
-                  title="USER_REGISTRATION"
-                  hardShadow
-                  className="w-full"
-                >
+                <section>
                   <div className="p-6">
                     <div className="mb-5">
                       <h2 className="text-2xl font-serif font-normal text-ink">
                         Create Account
                       </h2>
                       <p className="text-xs text-ink-2 mt-1">
-                        Register with a verified mobile number for adaptive SMS security challenges.
+                        Enter your details to create your account.
                       </p>
                     </div>
 
@@ -472,7 +313,7 @@ export default function LoginPage() {
                       </button>
                     </div>
                   </div>
-                </WindowFrame>
+                </section>
               </motion.div>
             )}
 
@@ -484,11 +325,7 @@ export default function LoginPage() {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.18 }}
               >
-                <WindowFrame
-                  title="MOBILE_OWNERSHIP_VERIFICATION"
-                  hardShadow
-                  className="w-full"
-                >
+                <section>
                   <div className="p-6 text-center space-y-5">
                     <div className="w-12 h-12 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-600 mx-auto shadow-sm">
                       <ShieldCheck className="w-6 h-6" />
@@ -546,7 +383,7 @@ export default function LoginPage() {
                       Use a different mobile number
                     </button>
                   </div>
-                </WindowFrame>
+                </section>
               </motion.div>
             )}
 
@@ -558,11 +395,7 @@ export default function LoginPage() {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.18 }}
               >
-                <WindowFrame
-                  title="STEP_UP_CHALLENGE"
-                  hardShadow
-                  className="w-full"
-                >
+                <section>
                   <div className="p-6 text-center space-y-5">
                     <div className="w-12 h-12 rounded-full bg-[#F8EFD9] border border-[#B7791F]/40 flex items-center justify-center text-[#B7791F] mx-auto shadow-sm">
                       <Lock className="w-5 h-5" />
@@ -570,7 +403,7 @@ export default function LoginPage() {
 
                     <div>
                       <h2 className="text-xl font-serif font-normal text-ink">
-                        Step-Up Verification Required
+                        Verify your sign-in
                       </h2>
                       <p className="text-xs text-ink-2 mt-1 max-w-sm mx-auto">
                         A 6-digit confirmation passcode was issued via SMS for this authentication attempt.
@@ -617,7 +450,7 @@ export default function LoginPage() {
                       Use a different account
                     </button>
                   </div>
-                </WindowFrame>
+                </section>
               </motion.div>
             )}
 
@@ -638,6 +471,6 @@ export default function LoginPage() {
           </AnimatePresence>
         </div>
       </div>
-    </div>
+    </main>
   )
 }

@@ -51,7 +51,7 @@ export function LoginForm({ onSubmit, isLoading = false, serverError, initialVal
       <Input
         label="Work Email"
         type="email"
-        placeholder="analyst@ato-sentinel.internal"
+        placeholder="you@example.com"
         leftIcon={<Mail className="w-4 h-4" />}
         error={errors.email?.message}
         required
@@ -86,7 +86,7 @@ export function LoginForm({ onSubmit, isLoading = false, serverError, initialVal
         className="w-full mt-2"
         rightIcon={<ArrowRight className="w-4 h-4" />}
       >
-        Sign In to Platform
+        Sign in
       </Button>
     </form>
   )
