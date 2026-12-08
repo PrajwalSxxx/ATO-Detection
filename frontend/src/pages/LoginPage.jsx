@@ -224,6 +224,14 @@ export default function LoginPage() {
   return (
     <main className="entry-page">
       <aside className="entry-landscape" aria-hidden="true">
+        <div className="entry-art-brand">
+          <div className="entry-art-symbol"><ShieldCheck /></div>
+          <div className="entry-art-brand-copy">
+            <strong>AI-ATO Sentinel</strong>
+            <span>IDENTITY THREAT DETECTION</span>
+          </div>
+          <span className="entry-art-index">AUTH / 01</span>
+        </div>
         <div className="entry-mesh" />
         <div className="entry-glow glow-blue" />
         <div className="entry-glow glow-teal" />
@@ -247,14 +255,15 @@ export default function LoginPage() {
           <Fingerprint /><span>BEHAVIOR</span><i />
         </div>
         <div className="entry-art-note">
-          <span className="entry-art-kicker"><i /> AI-ATO SENTINEL</span>
-          <p>Every sign-in<br />tells a story.</p>
-          <span className="entry-art-caption">Identity attack &amp; account takeover protection.</span>
+          <span className="entry-art-kicker"><i /> RISK-BASED AUTHENTICATION</span>
+          <p>Every sign-in,<br />read in context.</p>
+          <span className="entry-art-caption">Device. Location. Behavior. One risk decision.</span>
         </div>
         <div className="entry-art-footer">
-          <span><i /> CONTEXT</span><b />
-          <span>BEHAVIOR</span><b />
-          <span>ADAPTIVE AUTH</span>
+          <span className="decision-label">RISK POLICY</span>
+          <span className="decision-chip allow-chip">ALLOW</span>
+          <span className="decision-chip verify-chip">VERIFY</span>
+          <span className="decision-chip block-chip">BLOCK</span>
         </div>
       </aside>
       <div className="entry-panel">
