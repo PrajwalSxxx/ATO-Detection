@@ -7,7 +7,7 @@
 ![TailwindCSS](https://img.shields.io/badge/TailwindCSS-Paper%20%26%20Ink-38B2AC?logo=tailwind-css&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.5+-F7931E?logo=scikit-learn&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-109%20Passed-2F7D5B?logo=pytest)
+![Tests](https://img.shields.io/badge/Tests-118%20Passed-2F7D5B?logo=pytest)
 ![SMS Gateway](https://img.shields.io/badge/SMS%20MFA-Twilio%20%7C%20Fast2SMS%20%7C%20Mock-2F5D8A)
 ![WebSocket](https://img.shields.io/badge/WebSocket-Real--Time%20Stream-009688)
 ![IP%20Intel](https://img.shields.io/badge/IP%20Intelligence-VPN%20%7C%20Tor%20%7C%20Proxy-5B4BC4)
@@ -177,6 +177,12 @@ Campaign detection depends on correctly configured trusted proxy headers and on 
 Authenticated sessions are checked against their sign-in device fingerprint on `GET /api/auth/me`. The browser refreshes its public IP discovery value once per minute in localhost development; when the observed country changes, or the device fingerprint no longer matches, TrustLeaf revokes that session and records a pending step-up requirement. The next otherwise-allowed sign-in is challenged with MFA. A successfully challenged risky sign-in also opens a “Was this you?” review; answering “No” ends the active session.
 
 The Settings page now supports MFA-protected password and mobile-number changes. A phone change first verifies the existing factor, sends a second code to the proposed number, and updates the account only after that number is confirmed. Admin password changes also require a fresh SMS or authenticator challenge and revoke the target account’s active session. Authenticator apps use RFC 6238 TOTP codes with encrypted secrets, a one-step clock tolerance, and replay prevention. SMS remains available as the other factor. Registration and account password changes are checked against the [Have I Been Pwned range API](https://haveibeenpwned.com/API/v3): TrustLeaf sends the first five characters of a locally computed SHA-1 digest with padding and compares the returned suffix locally; it never sends the password or full digest. The password screen fails closed if HIBP cannot be reached.
+
+### Phase 4 incident investigation views
+
+The Campaigns page now shows affected email targets with a registered/unknown distinction, attempt counts, source details, and an incident timeline. Its world map plots only public IP coordinates returned with a successful live geolocation status; private addresses, failed lookups, simulator data, and mock-provider locations are not plotted as real. A bounded set of recent source IPs is looked up to keep the view responsive. The identity drawer combines login decisions, failed password attempts, campaign-linked failures, and security alerts into a chronological incident timeline. Login details, dashboard activity, and the live event feed include a plain-language explanation alongside the technical risk factors.
+
+IP geolocation is approximate and identifies a network exit point, not a person or precise device location. The live map depends on the configured geolocation provider, its availability, and its rate limits; sources outside the bounded lookup set may not yet have coordinates. Plain-language explanations summarize recorded signals and policy decisions and should be reviewed alongside the underlying event details during incident response.
 
 Operational limits: country changes are only as accurate as the configured IP intelligence provider and are checked on the browser’s next session poll (normally within about a minute for a changed localhost VPN IP). This is a step-up signal, not proof of an attack. Localhost public-IP discovery is client-reported and is not a verified identity signal. Keep `TOTP_ENCRYPTION_KEY` stable and separate from `SECRET_KEY`; changing it makes already-enrolled authenticator secrets unreadable. Generate it with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Production must configure both secrets, a production database, a live SMS provider, trusted proxy ranges, and a reliable geolocation provider. HIBP availability is required to accept new passwords.
 

@@ -7,6 +7,7 @@ import {
   deactivateUser,
   getUserLogins,
   getUserDevices,
+  getUserIncidentTimeline,
 } from '@/services/api'
 
 export function useUsers(params = {}) {
@@ -102,5 +103,18 @@ export function useUserDevices(id) {
       return data
     },
     enabled: !!id,
+  })
+}
+
+export function useUserIncidentTimeline(id) {
+  return useQuery({
+    queryKey: ['user-incident-timeline', id],
+    queryFn: async () => {
+      if (!id) return { events: [], total: 0 }
+      const { data } = await getUserIncidentTimeline(id)
+      return data
+    },
+    enabled: !!id,
+    refetchInterval: 15000,
   })
 }

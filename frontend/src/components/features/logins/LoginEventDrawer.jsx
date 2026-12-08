@@ -7,7 +7,7 @@ import { Timeline } from '@/components/ui/Timeline'
 import { formatDateTime, formatDateTimeUTC } from '@/utils/formatters'
 import { useAuth } from "@/context/AuthContext"
 import { useQueryClient } from "@tanstack/react-query"
-import api, { refreshLoginEventIP } from '@/services/api'
+import api, { getLoginDetail, refreshLoginEventIP } from '@/services/api'
 import {
   ShieldCheck,
   ShieldAlert,
@@ -35,12 +35,34 @@ export function LoginEventDrawer({ isOpen, onClose, event }) {
   useEffect(() => {
     setCurrentEvent(event)
     setRefreshMessage(null)
-  }, [event])
+    if (!isOpen || !event?.id) return
+    let active = true
+    getLoginDetail(event.id).then(({ data }) => {
+      if (!active) return
+      setCurrentEvent((previous) => previous?.id === event.id ? {
+        ...previous,
+        ...(data.event || {}),
+        ...(data.risk_assessment || {}),
+        decision: data.event?.decision || data.risk_assessment?.decision || previous.decision,
+        explanation: data.decision_explanation || data.event?.explanation || previous.explanation,
+      } : previous)
+    }).catch(() => {})
+    return () => { active = false }
+  }, [event, isOpen])
 
   if (!currentEvent) return null
 
   const riskScore = currentEvent.risk_score !== undefined ? Number(currentEvent.risk_score) : 0
   const reasons = currentEvent.reasons || currentEvent.risk_factors || []
+  const decisionKey = String(currentEvent.decision || currentEvent.risk?.decision || 'allow').toLowerCase()
+  const isBlocked = decisionKey === 'block'
+  const requiresMfa = decisionKey === 'mfa' || decisionKey === 'require_mfa'
+  const decisionExplanation = currentEvent.explanation || currentEvent.decision_explanation || currentEvent.risk?.explanation
+    || (decisionKey === 'block'
+      ? 'TrustLeaf blocked this sign-in because its risk was above the blocking threshold.'
+      : decisionKey === 'mfa' || decisionKey === 'require_mfa'
+      ? 'TrustLeaf requested additional verification before granting access.'
+      : 'TrustLeaf allowed this sign-in because its risk stayed within the access threshold.')
   const features = currentEvent.features || currentEvent.features_snapshot || {}
 
   const handleRefreshIP = async () => {
@@ -137,17 +159,12 @@ export function LoginEventDrawer({ isOpen, onClose, event }) {
     {
       title: `Decision Executed: ${currentEvent.decision || 'ALLOW'}`,
       timestamp: rawTimestamp,
-      icon: currentEvent.decision === 'BLOCK' ? ShieldAlert : ShieldCheck,
-      description:
-        currentEvent.decision === 'BLOCK'
-          ? 'Access blocked due to critical risk profile exceeding threshold.'
-          : currentEvent.decision === 'REQUIRE_MFA'
-          ? 'Adaptive SMS MFA step-up required before granting session token.'
-          : 'Low risk profile within safe envelope. Access granted seamlessly.',
+      icon: isBlocked ? ShieldAlert : ShieldCheck,
+      description: decisionExplanation,
       nodeClass:
-        currentEvent.decision === 'BLOCK'
+        isBlocked
           ? 'border-danger text-danger'
-          : currentEvent.decision === 'REQUIRE_MFA'
+          : requiresMfa
           ? 'border-warning text-warning'
           : 'border-success text-success',
     },
@@ -195,6 +212,11 @@ export function LoginEventDrawer({ isOpen, onClose, event }) {
             )}
           </div>
         </div>
+
+        <section className="rounded-[8px] border border-line-soft bg-paper-raised p-4 shadow-sm" aria-label="Decision explanation">
+          <h4 className="text-[11px] font-mono font-semibold uppercase tracking-wider text-ink-3">Why TrustLeaf made this decision</h4>
+          <p className="text-sm text-ink leading-relaxed mt-2">{decisionExplanation}</p>
+        </section>
 
         {/* Timestamps Card (Dual IST & UTC) */}
         <div className="p-3.5 bg-paper-sunken rounded-[6px] border border-line-soft space-y-2 text-xs">

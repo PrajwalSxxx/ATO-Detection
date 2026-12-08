@@ -14,6 +14,7 @@ from app.schemas.login import (
     SimulateLoginRequest,
 )
 from app.services.auth_service import process_login
+from app.services.decision_explanation import explain_decision
 
 router = APIRouter(prefix="/logins", tags=["logins"])
 
@@ -83,6 +84,8 @@ def get_login_event_detail(
     import json
     from datetime import timezone
     risk_dict = None
+    decision = risk.decision if risk else ("mfa" if event.mfa_required else "allow" if event.success else "block")
+    reason_list = []
     if risk:
         created_at_utc = risk.created_at
         if created_at_utc and created_at_utc.tzinfo is None:
@@ -98,6 +101,8 @@ def get_login_event_detail(
             "features_snapshot": json.loads(risk.features_snapshot) if risk.features_snapshot else {},
             "created_at": created_at_utc.astimezone(timezone.utc).isoformat().replace("+00:00", "Z") if created_at_utc else None,
         }
+        reason_list = risk_dict["reasons"]
+        risk_dict["explanation"] = explain_decision(decision, reason_list, event.failure_reason)
 
     evt_created_at = event.created_at
     if evt_created_at and evt_created_at.tzinfo is None:
@@ -149,8 +154,11 @@ def get_login_event_detail(
             "is_new_ip": event.is_new_ip,
             "is_simulated": getattr(event, "is_simulated", False),
             "created_at": evt_created_at_str,
+            "decision": decision,
+            "explanation": explain_decision(decision, reason_list, event.failure_reason),
         },
         "risk_assessment": risk_dict,
+        "decision_explanation": explain_decision(decision, reason_list, event.failure_reason),
     }
 
 

@@ -1,5 +1,6 @@
 """Users API routes."""
 from typing import Optional
+import json
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
@@ -9,11 +10,15 @@ from app.core.security import hash_password
 from app.models.user import User
 from app.models.login_event import LoginEvent
 from app.models.account_security import SensitiveChange
+from app.models.alert import SecurityAlert
+from app.models.campaign import CampaignAlert, CampaignAttempt, FailedSignIn
+from app.models.risk import RiskAssessment
 from app.schemas.user import UserCreate, UserUpdate, UserResponse, UserListResponse
 from app.schemas.login import LoginEventSchema
 from app.services.password_breach_service import require_unbreached_password
 from app.services.totp_service import verify_mfa_method
 from app.services.audit_service import write_audit_log
+from app.services.decision_explanation import explain_decision
 from app.core.ip_resolver import resolve_client_ip
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -199,3 +204,101 @@ def get_user_login_history(
         }
         for e in events
     ]
+
+
+@router.get("/{user_id}/timeline")
+def get_user_incident_timeline(
+    user_id: str,
+    limit: int = Query(100, ge=1, le=200),
+    db: Session = Depends(get_db_session),
+    _auth=Depends(analyst_or_admin_required),
+):
+    """Combine authentication decisions, campaign failures, and alerts for an identity."""
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise ResourceNotFoundError("User not found")
+
+    events = []
+    login_rows = (
+        db.query(LoginEvent, RiskAssessment)
+        .outerjoin(RiskAssessment, LoginEvent.id == RiskAssessment.login_event_id)
+        .filter(LoginEvent.user_id == user_id)
+        .order_by(LoginEvent.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    for login, risk in login_rows:
+        reasons = []
+        if risk and risk.reasons:
+            try:
+                reasons = json.loads(risk.reasons)
+            except (TypeError, ValueError):
+                reasons = []
+        decision = risk.decision if risk else ("mfa" if login.mfa_required else "allow" if login.success else "block")
+        events.append({
+            "id": login.id,
+            "type": "login",
+            "timestamp": login.created_at.isoformat() if login.created_at else None,
+            "decision": decision,
+            "success": bool(login.success),
+            "ip_address": login.ip_address,
+            "country": login.country,
+            "city": login.city,
+            "risk_score": risk.risk_score if risk else None,
+            "risk_level": risk.risk_level if risk else None,
+            "explanation": explain_decision(decision, reasons, login.failure_reason),
+        })
+
+    failure_rows = (
+        db.query(FailedSignIn)
+        .filter(FailedSignIn.email == user.email)
+        .order_by(FailedSignIn.at.desc(), FailedSignIn.id.desc())
+        .limit(limit)
+        .all()
+    )
+    failure_ids = [failure.id for failure in failure_rows]
+    campaigns_by_failure = {}
+    if failure_ids:
+        campaign_rows = (
+            db.query(CampaignAttempt.failure_id, CampaignAlert.id)
+            .join(CampaignAlert, CampaignAlert.id == CampaignAttempt.campaign_id)
+            .filter(CampaignAttempt.failure_id.in_(failure_ids))
+            .all()
+        )
+        campaigns_by_failure = {failure_id: campaign_id for failure_id, campaign_id in campaign_rows}
+    for failure in failure_rows:
+        campaign_id = campaigns_by_failure.get(failure.id)
+        events.append({
+            "id": f"failure-{failure.id}",
+            "type": "campaign_failure" if campaign_id else "failed_login",
+            "timestamp": failure.at.isoformat() if failure.at else None,
+            "decision": "block",
+            "success": False,
+            "ip_address": failure.ip,
+            "campaign_id": campaign_id,
+            "explanation": "A password check failed. No password was recorded." if failure.reason == "invalid_password"
+                else "A sign-in attempt failed. No password was recorded.",
+        })
+
+    alerts = (
+        db.query(SecurityAlert)
+        .filter(SecurityAlert.user_id == user_id)
+        .order_by(SecurityAlert.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    for alert in alerts:
+        events.append({
+            "id": f"alert-{alert.id}",
+            "type": "security_alert",
+            "timestamp": alert.created_at.isoformat() if alert.created_at else None,
+            "decision": None,
+            "severity": alert.severity,
+            "status": alert.status,
+            "title": alert.title,
+            "login_event_id": alert.login_event_id,
+            "explanation": alert.description or alert.title,
+        })
+
+    events.sort(key=lambda item: item["timestamp"] or "", reverse=True)
+    return {"user_id": user.id, "email": user.email, "events": events[:limit], "total": len(events)}

@@ -10,6 +10,7 @@ from app.models.login_event import LoginEvent
 from app.models.risk import RiskAssessment
 from app.models.alert import SecurityAlert
 from app.models.user import User
+from app.services.decision_explanation import explain_decision
 from app.utils.phone_utils import mask_phone_number
 import json
 from app.schemas.dashboard import (
@@ -175,6 +176,11 @@ def get_dashboard_summary(
             "is_simulated": bool(evt.is_simulated),
             "anomaly_score": float(risk.ml_anomaly_score) if (risk and risk.ml_anomaly_score is not None) else 0.0,
             "reasons": reasons_list,
+            "explanation": explain_decision(
+                risk.decision if risk else ("allow" if evt.success else "block"),
+                reasons_list,
+                evt.failure_reason,
+            ),
         })
 
     return {
@@ -399,8 +405,18 @@ def get_live_security_events(
                 "level": risk.risk_level if risk else ("low" if evt.success else "medium"),
                 "decision": risk.decision if risk else ("allow" if evt.success else "block"),
                 "reasons": reasons_list,
+                "explanation": explain_decision(
+                    risk.decision if risk else ("allow" if evt.success else "block"),
+                    reasons_list,
+                    evt.failure_reason,
+                ),
                 "ml_anomaly_score": risk.ml_anomaly_score if risk else 0.0,
             },
+            "explanation": explain_decision(
+                risk.decision if risk else ("allow" if evt.success else "block"),
+                reasons_list,
+                evt.failure_reason,
+            ),
             "is_simulated": bool(getattr(evt, "is_simulated", False)),
         })
     return events

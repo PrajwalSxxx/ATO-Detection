@@ -11,7 +11,7 @@ import { Select } from '@/components/ui/Select'
 import { Pagination } from '@/components/ui/Pagination'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { Tabs } from '@/components/ui/Tabs'
-import { useUsers, useUserLogins, useUserDevices } from '@/hooks/useUsers'
+import { useUsers, useUserLogins, useUserDevices, useUserIncidentTimeline } from '@/hooks/useUsers'
 import { formatDateTime, formatRelativeTime } from '@/utils/formatters'
 import { notify } from '@/components/ui/Toast'
 import {
@@ -76,6 +76,7 @@ export default function UsersPage() {
   // User detail secondary data
   const { data: userLogins } = useUserLogins(selectedUser?.id, { limit: 10 })
   const { data: userDevices } = useUserDevices(selectedUser?.id)
+  const { data: incidentTimeline } = useUserIncidentTimeline(selectedUser?.id)
 
   const handleCreateUser = async (e) => {
     e.preventDefault()
@@ -464,6 +465,36 @@ export default function UsersPage() {
                     </div>
                   ))}
                 </div>
+              )}
+            </div>
+
+            {/* Incident Timeline */}
+            <div className="space-y-2">
+              <h4 className="text-[11px] font-mono font-semibold uppercase tracking-wider text-ink-3 flex items-center gap-1.5">
+                <Activity className="w-4 h-4 text-ink" /> Incident Timeline
+              </h4>
+              {(!incidentTimeline?.events || incidentTimeline.events.length === 0) ? (
+                <p className="text-ink-3 bg-paper-sunken p-3 rounded-[6px] border border-line-soft font-mono">
+                  No sign-in incidents or security alerts recorded for this identity.
+                </p>
+              ) : (
+                <ol className="space-y-2">
+                  {incidentTimeline.events.map((item) => (
+                    <li key={`${item.type}-${item.id}`} className="p-3 bg-paper-sunken rounded-[6px] border border-line-soft">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-ink capitalize">{(item.type || 'event').replaceAll('_', ' ')}</p>
+                          <p className="text-ink-3 font-mono text-[10px] mt-0.5">{formatDateTime(item.timestamp)}</p>
+                        </div>
+                        {item.decision && <Badge variant={item.decision === 'allow' ? 'success' : item.decision === 'mfa' ? 'outline' : 'danger'} size="sm">{item.decision.replaceAll('_', ' ')}</Badge>}
+                        {item.severity && <Badge variant={item.severity === 'critical' || item.severity === 'high' ? 'danger' : 'outline'} size="sm">{item.severity}</Badge>}
+                      </div>
+                      {item.title && <p className="text-ink text-[11px] mt-2">{item.title}</p>}
+                      <p className="text-ink-2 mt-2 leading-relaxed">{item.explanation}</p>
+                      {(item.country || item.ip_address) && <p className="text-ink-3 font-mono text-[10px] mt-2">{[item.city, item.country].filter(Boolean).join(', ') || 'Location unavailable'}{item.ip_address ? ` · ${item.ip_address}` : ''}</p>}
+                    </li>
+                  ))}
+                </ol>
               )}
             </div>
           </div>

@@ -161,6 +161,8 @@ export const deactivateUser = (id) => api.post(`/users/${id}/deactivate`)
 export const getUserLogins = (id, params) =>
   api.get(`/users/${id}/logins`, { params })
 export const getUserDevices = (id) => api.get(`/users/${id}/devices`)
+export const getUserIncidentTimeline = (id, params) =>
+  api.get(`/users/${id}/timeline`, { params })
 
 // ─── Alerts ────────────────────────────────────────────────────────────────
 export const getAlerts = (params) => api.get('/alerts', { params })

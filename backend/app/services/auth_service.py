@@ -26,6 +26,7 @@ from app.services.device_service import get_or_create_device
 from app.services.feature_service import compute_features
 from app.services.risk_service import compute_risk_score, MLResult
 from app.services.alert_service import create_alert_for_risk
+from app.services.decision_explanation import explain_decision
 from app.services.audit_service import write_audit_log
 from app.utils.phone_utils import mask_phone_number
 from app.core.websocket_manager import ws_manager
@@ -310,6 +311,11 @@ def process_login(
                 "level": risk_result.level,
                 "decision": final_decision,
                 "reasons": [{"factor": r.factor, "points": r.points, "description": r.description} for r in risk_result.reasons],
+                "explanation": explain_decision(
+                    final_decision,
+                    [{"factor": r.factor, "points": r.points, "description": r.description} for r in risk_result.reasons],
+                    evt.failure_reason,
+                ),
                 "ml_anomaly_score": ml_result.anomaly_score,
             },
             "mfa": {
