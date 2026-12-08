@@ -21,9 +21,6 @@
 .leaf-heading + form > :nth-child(3) { animation-delay:.16s; }
 .leaf-heading + form > :last-child { animation-delay:.22s; }
 .leaf-heading + form button[type=submit] { background:#111; color:white; border:1px solid #555; }
-.leaf-recovery { font-size:13px; }
-.leaf-recovery summary { cursor:pointer; width:fit-content; text-decoration:underline; text-underline-offset:3px; }
-.leaf-recovery p { margin-top:8px; color:var(--ink-2); }
 .leaf-card[data-error=true] { animation:leaf-shake .32s ease-in-out; }
 @keyframes leaf-draw { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } }
 @keyframes leaf-drift { to { transform:translate(6px,-11px) rotate(18deg); } }

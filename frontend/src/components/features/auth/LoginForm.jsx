@@ -80,18 +80,13 @@ export function LoginForm({ onSubmit, isLoading = false, serverError, signedIn =
         {...register('password')}
       />
 
-      <details className="leaf-recovery">
-        <summary>Forgot password?</summary>
-        <p>Contact your workspace administrator for help recovering access to your account.</p>
-      </details>
-
       <Button
         type="submit"
         variant="primary"
         size="lg"
         isLoading={isLoading && !signedIn}
         disabled={signedIn}
-        className="w-full mt-2"
+        className="w-full"
         leftIcon={signedIn && <Check className="w-4 h-4" />}
       >
         {signedIn ? 'Signed in' : isLoading ? 'Signing in…' : 'Sign in'}
