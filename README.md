@@ -166,6 +166,12 @@ The v1.1 Isolation Forest trained on 8,000 synthetic rows. On a separate 2,000-r
 
 Reproduce from the repository root with `python scripts/generate_sample_data.py` followed by `python scripts/train_model.py`.
 
+### Phase 2 attack campaigns
+
+TrustLeaf records failed authentication attempts, including unknown email addresses, in a dedicated table containing the normalized target address, client IP, derived device fingerprint, reason, timestamp, and a simulator marker. No password field is stored. A campaign is raised when the same IP or browser fingerprint fails against at least five distinct addresses in a rolling ten-minute window. One campaign alert groups qualifying sources and related attempts. Successful credentials from an active source require MFA. The protected Campaigns page refreshes from the existing admin WebSocket and falls back to polling. Its simulator submits only fictional identities and never tests credentials.
+
+Campaign detection depends on correctly configured trusted proxy headers and on a stable client IP or browser fingerprint. Rotating addresses or fingerprints can evade source grouping. Failed sign-in metadata currently has no automatic retention or deletion policy, so operators must account for storage growth and privacy retention requirements.
+
 ## ⚖️ Hybrid Risk Scoring & Policy Engine
 
 Composite risk (0–100) is evaluated using a transparent, deterministic additive point formula:
