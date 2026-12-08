@@ -60,7 +60,7 @@ def create_mfa_challenge(
         raise AccountLockedError("Account blocked. Contact an administrator.")
 
     # Determine destination phone
-    if purpose == "registration_verify":
+    if purpose in {"registration_verify", "phone_change_verify"}:
         phone_to_send = target_phone or user.phone_number
         if not phone_to_send:
             raise MFAInvalidError("Mobile phone number is required for registration verification.")

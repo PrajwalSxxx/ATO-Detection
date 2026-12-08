@@ -1,4 +1,5 @@
 """Models package - import all models to register them with SQLAlchemy."""
+from app.models.account_security import LoginReview, PendingSessionMFA, SensitiveChange, UserTOTP
 from app.models.campaign import CampaignAlert, CampaignAttempt, CampaignSource, FailedSignIn
 from app.models.user import User
 from app.models.login_event import LoginEvent
@@ -11,6 +12,7 @@ from app.models.ml_model import MFAVerification
 from app.models.ml_model_meta import DetectionModelMetadata
 
 __all__ = [
+    "LoginReview", "PendingSessionMFA", "SensitiveChange", "UserTOTP",
     "CampaignAlert", "CampaignAttempt", "CampaignSource", "FailedSignIn",
     "User",
     "LoginEvent",

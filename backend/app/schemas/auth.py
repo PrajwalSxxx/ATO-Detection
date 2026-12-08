@@ -1,6 +1,6 @@
 """Pydantic schemas for auth endpoints."""
 from pydantic import BaseModel, EmailStr, field_validator
-from typing import Optional
+from typing import Literal, Optional
 
 
 class LoginRequest(BaseModel):
@@ -41,7 +41,10 @@ class LoginResponse(BaseModel):
     dev_otp: Optional[str] = None
     destination_masked: Optional[str] = None
     delivery_status: Optional[str] = None
+    delivery_channel: Optional[str] = None
+    totp_available: bool = False
     user: Optional[dict] = None
+    login_confirmation_required: bool = False
 
 
 class RegisterRequest(BaseModel):
@@ -88,6 +91,7 @@ class MFAVerifyRequest(BaseModel):
     email: Optional[str] = None
     temp_token: Optional[str] = None
     otp: str
+    method: Literal["sms", "totp"] = "sms"
 
 
 class MFAVerifyResponse(BaseModel):
@@ -96,6 +100,7 @@ class MFAVerifyResponse(BaseModel):
     email: str
     role: str
     user: Optional[dict] = None
+    login_confirmation_required: bool = False
 
 
 class MFAResendRequest(BaseModel):
@@ -108,3 +113,25 @@ class MFAResendRequest(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class AccountMFAChallengeRequest(BaseModel):
+    action: Literal["change_password", "change_phone", "enable_totp", "disable_totp"]
+    new_phone: Optional[str] = None
+
+
+class AccountMFAConfirmRequest(BaseModel):
+    login_event_id: str
+    otp: str
+    method: Literal["sms", "totp"] = "sms"
+    new_password: Optional[str] = None
+
+
+class PhoneChangeOTPRequest(BaseModel):
+    login_event_id: str
+    otp: str
+
+
+class WasThisYouRequest(BaseModel):
+    event_id: str
+    was_you: bool

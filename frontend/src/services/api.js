@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { discoverClientPublicIP } from '@/utils/ipDiscovery'
 
 // Axios instance
 const api = axios.create({
@@ -13,6 +14,12 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
+  const fingerprint = localStorage.getItem('trustleaf_device_fingerprint')
+  const category = localStorage.getItem('trustleaf_device_category')
+  const reportedIp = localStorage.getItem('trustleaf_client_ip')
+  if (fingerprint) config.headers['X-Device-Fingerprint'] = fingerprint
+  if (category) config.headers['X-Device-Category'] = category
+  if (reportedIp) config.headers['X-Client-Reported-IP'] = reportedIp
   return config
 })
 
@@ -55,6 +62,7 @@ export const verifyOTP = (data) => {
     temp_token: data.temp_token,
     user_id: data.user_id,
     email: data.email,
+    method: data.method || 'sms',
   }
   return api.post('/auth/mfa/verify', payload).catch((err) => {
     if (err.response?.status === 404) {
@@ -78,7 +86,28 @@ export const resendOTP = (data) => {
   })
 }
 export const logout = () => api.post('/auth/logout')
-export const getMe = () => api.get('/auth/me')
+export const startAccountMFA = (data) => api.post('/auth/account/mfa-challenge', data)
+export const confirmAccountChange = (data) => api.post('/auth/account/confirm-change', data)
+export const verifyNewPhone = (data) => api.post('/auth/account/verify-new-phone', data)
+export const confirmTOTP = (otp) => api.post('/auth/totp/confirm', { otp })
+export const respondToLoginReview = (data) => api.post('/auth/me/login-review', data)
+let clientIpRefresh = null
+export const getMe = async () => {
+  const lastAttempt = Number(localStorage.getItem('trustleaf_client_ip_checked_at') || 0)
+  if (Date.now() - lastAttempt > 60_000) {
+    if (!clientIpRefresh) {
+      clientIpRefresh = discoverClientPublicIP()
+        .then((ip) => {
+          if (ip) localStorage.setItem('trustleaf_client_ip', ip)
+          else localStorage.removeItem('trustleaf_client_ip')
+          localStorage.setItem('trustleaf_client_ip_checked_at', String(Date.now()))
+        })
+        .finally(() => { clientIpRefresh = null })
+    }
+    await clientIpRefresh
+  }
+  return api.get('/auth/me')
+}
 
 // ─── Dashboard ─────────────────────────────────────────────────────────────
 export const getDashboardOverview = () => {

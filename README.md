@@ -7,7 +7,7 @@
 ![TailwindCSS](https://img.shields.io/badge/TailwindCSS-Paper%20%26%20Ink-38B2AC?logo=tailwind-css&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.5+-F7931E?logo=scikit-learn&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-58%20Passed-2F7D5B?logo=pytest)
+![Tests](https://img.shields.io/badge/Tests-109%20Passed-2F7D5B?logo=pytest)
 ![SMS Gateway](https://img.shields.io/badge/SMS%20MFA-Twilio%20%7C%20Fast2SMS%20%7C%20Mock-2F5D8A)
 ![WebSocket](https://img.shields.io/badge/WebSocket-Real--Time%20Stream-009688)
 ![IP%20Intel](https://img.shields.io/badge/IP%20Intelligence-VPN%20%7C%20Tor%20%7C%20Proxy-5B4BC4)
@@ -172,6 +172,14 @@ TrustLeaf records failed authentication attempts, including unknown email addres
 
 Campaign detection depends on correctly configured trusted proxy headers and on a stable client IP or browser fingerprint. Rotating addresses or fingerprints can evade source grouping. Failed sign-in metadata currently has no automatic retention or deletion policy, so operators must account for storage growth and privacy retention requirements.
 
+### Phase 3 account protection
+
+Authenticated sessions are checked against their sign-in device fingerprint on `GET /api/auth/me`. The browser refreshes its public IP discovery value once per minute in localhost development; when the observed country changes, or the device fingerprint no longer matches, TrustLeaf revokes that session and records a pending step-up requirement. The next otherwise-allowed sign-in is challenged with MFA. A successfully challenged risky sign-in also opens a “Was this you?” review; answering “No” ends the active session.
+
+The Settings page now supports MFA-protected password and mobile-number changes. A phone change first verifies the existing factor, sends a second code to the proposed number, and updates the account only after that number is confirmed. Admin password changes also require a fresh SMS or authenticator challenge and revoke the target account’s active session. Authenticator apps use RFC 6238 TOTP codes with encrypted secrets, a one-step clock tolerance, and replay prevention. SMS remains available as the other factor. Registration and account password changes are checked against the [Have I Been Pwned range API](https://haveibeenpwned.com/API/v3): TrustLeaf sends the first five characters of a locally computed SHA-1 digest with padding and compares the returned suffix locally; it never sends the password or full digest. The password screen fails closed if HIBP cannot be reached.
+
+Operational limits: country changes are only as accurate as the configured IP intelligence provider and are checked on the browser’s next session poll (normally within about a minute for a changed localhost VPN IP). This is a step-up signal, not proof of an attack. Localhost public-IP discovery is client-reported and is not a verified identity signal. Keep `TOTP_ENCRYPTION_KEY` stable and separate from `SECRET_KEY`; changing it makes already-enrolled authenticator secrets unreadable. Generate it with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Production must configure both secrets, a production database, a live SMS provider, trusted proxy ranges, and a reliable geolocation provider. HIBP availability is required to accept new passwords.
+
 ## ⚖️ Hybrid Risk Scoring & Policy Engine
 
 Composite risk (0–100) is evaluated using a transparent, deterministic additive point formula:
@@ -303,20 +311,21 @@ This orchestrates:
 cd backend
 python -m pytest -v
 ```
-**Test Coverage Summary (58/58 Passed):**
+**Test Coverage Summary: 109 passed.**
 - `tests/test_sms_mfa.py` (12/12 Passed) — E.164 phone normalization, privacy phone masking, deterministic mock SMS delivery, user registration OTP verification, unverified mobile rejection, login MFA challenge dispatch, OTP one-time use, resend cooldown, expired OTP rejection, and 5-attempt brute-force lockout.
 - `tests/test_new_features.py` (14/14 Passed) — Real-time device fingerprinting & recognition, Haversine travel velocity, Tor exit node detection, VPN/Proxy flags, private RFC1918 resolution, network timeout fallbacks, threat-weighted risk scores, and WebSocket manager authorization & broadcast bridge.
 - `tests/test_auth.py` — Argon2id password hashing, timing-safe lookup, JWT issue/decode, OTP generation/validation.
 - `tests/test_risk.py` — Low-risk trust reduction, impossible velocity calculation, device novelty scoring.
 - `tests/test_ml.py` — 18-feature vector extraction, model registry thread safety, graceful fallback.
 - `tests/test_api.py` — RBAC permissions, dashboard summaries, simulator endpoints, audit logging.
+- `tests/test_phase_three.py` — HIBP k-anonymity request behavior and outage handling, RFC 6238 TOTP and replay protection, account step-up flows, session rechecks, risky-login review, and MFA enforcement after a context change.
 
 ### Frontend Production Build Test
 ```bash
 cd frontend
 npm run build
 ```
-*Compiles cleanly with zero errors in ~49 seconds.*
+*Build completed successfully. Vite reports that the existing main JavaScript chunk is slightly above its 500 kB advisory threshold.*
 
 ---
 

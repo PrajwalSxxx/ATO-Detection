@@ -13,6 +13,7 @@ class Settings(BaseSettings):
 
     # Auth
     SECRET_KEY: str = "CHANGE_ME_IN_PRODUCTION_USE_STRONG_RANDOM_KEY"
+    TOTP_ENCRYPTION_KEY: str = ""
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
 
@@ -65,6 +66,8 @@ class Settings(BaseSettings):
             return
         if len(self.SECRET_KEY) < 32 or self.SECRET_KEY == type(self).model_fields["SECRET_KEY"].default:
             raise ValueError("Production requires an independent signing secret of at least 32 characters")
+        if len(self.TOTP_ENCRYPTION_KEY) < 32:
+            raise ValueError("Production requires a separate stable TOTP_ENCRYPTION_KEY of at least 32 characters")
         if not self.DATABASE_URL.startswith(("postgresql://", "postgresql+psycopg://")):
             raise ValueError("Configure a PostgreSQL production database")
         twilio = self.SMS_PROVIDER == "twilio" and self.TWILIO_ACCOUNT_SID and self.TWILIO_AUTH_TOKEN and (self.TWILIO_FROM_NUMBER or self.TWILIO_MESSAGING_SERVICE_SID)

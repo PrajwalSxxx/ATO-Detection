@@ -6,6 +6,7 @@ services:
     environment:
       - DATABASE_URL=postgresql://ato_user:ato_password@db:5432/ato_detection
       - SECRET_KEY=${SECRET_KEY:-changeme_in_production}
+      - TOTP_ENCRYPTION_KEY=${TOTP_ENCRYPTION_KEY:-}
       - APP_ENV=development
       - CORS_ORIGINS=["http://localhost:5173","http://localhost:3000"]
     depends_on:

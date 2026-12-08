@@ -1,7 +1,7 @@
 """Pydantic schemas for user endpoints."""
 from pydantic import BaseModel, EmailStr
 from datetime import datetime
-from typing import Optional, List
+from typing import Literal, Optional, List
 
 
 class UserBase(BaseModel):
@@ -25,6 +25,9 @@ class UserUpdate(BaseModel):
     is_locked: Optional[bool] = None
     mfa_enabled: Optional[bool] = None
     password: Optional[str] = None
+    mfa_event_id: Optional[str] = None
+    otp: Optional[str] = None
+    method: Literal["sms", "totp"] = "sms"
 
 
 class UserResponse(UserBase):

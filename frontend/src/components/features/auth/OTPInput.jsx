@@ -7,6 +7,7 @@ export function OTPInput({
   onResend,
   isLoading = false,
   isResending = false,
+  showResend = true,
   error,
 }) {
   const [digits, setDigits] = useState(Array(length).fill(''))
@@ -114,8 +115,7 @@ export function OTPInput({
         </p>
       )}
 
-      {/* Countdown and Resend */}
-      <div className="flex items-center justify-between w-full text-xs text-ink-3 pt-3 border-t border-line-soft">
+      {showResend && <div className="flex items-center justify-between w-full text-xs text-ink-3 pt-3 border-t border-line-soft">
         <span>
           {timer > 0 ? (
             <span>
@@ -135,7 +135,7 @@ export function OTPInput({
           {isResending && <RotateCw className="w-3.5 h-3.5 animate-spin" />}
           Resend OTP
         </button>
-      </div>
+      </div>}
     </div>
   )
 }

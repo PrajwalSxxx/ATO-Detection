@@ -10,6 +10,7 @@ import { useSettings } from '@/hooks/useSettings'
 import { useAuth } from '@/context/AuthContext'
 import { notify } from '@/components/ui/Toast'
 import { Sliders, KeyRound, Server, Save } from 'lucide-react'
+import { AccountSecurityPanel } from '@/components/features/auth/AccountSecurityPanel'
 
 export default function SettingsPage() {
   const { user } = useAuth()
@@ -73,6 +74,8 @@ export default function SettingsPage() {
         title="Security Engine Configuration"
         description="Configure decision thresholds, adaptive MFA policies, and system runtime parameters."
       />
+
+      <AccountSecurityPanel />
 
       {/* Tabs */}
       <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />

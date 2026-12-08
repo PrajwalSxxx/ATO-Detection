@@ -21,7 +21,7 @@ import { discoverClientPublicIP } from '@/utils/ipDiscovery'
 
 export default function LoginPage() {
   const navigate = useNavigate()
-  const { login, setTokenAndUser } = useAuth()
+  const { login, setTokenAndUser, refreshUser } = useAuth()
 
   // Steps: 'login' | 'register' | 'register_verify' | 'mfa' | 'blocked'
   const [step, setStep] = useState('login')
@@ -32,6 +32,7 @@ export default function LoginPage() {
   const [blockedReferenceId, setBlockedReferenceId] = useState('')
 
   const [signedIn, setSignedIn] = useState(false)
+  const [mfaMethod, setMfaMethod] = useState('sms')
   useEffect(() => {
     if (!signedIn) return
     const timer = window.setTimeout(() => navigate(ROUTES.DASHBOARD, { replace: true }), 500)
@@ -56,6 +57,12 @@ export default function LoginPage() {
         // Safe to ignore
       }
 
+      if (fpData?.fingerprint) localStorage.setItem('trustleaf_device_fingerprint', fpData.fingerprint)
+      if (fpData?.deviceCategory) localStorage.setItem('trustleaf_device_category', fpData.deviceCategory)
+      if (discoveredIP) localStorage.setItem('trustleaf_client_ip', discoveredIP)
+      else localStorage.removeItem('trustleaf_client_ip')
+      localStorage.setItem('trustleaf_client_ip_checked_at', String(Date.now()))
+
       const payload = {
         ...formData,
         ...(fpData ? {
@@ -66,6 +73,7 @@ export default function LoginPage() {
       }
 
       const response = await login(payload)
+      if (response.access_token) await refreshUser()
 
       // Normalize decision returned by API (case-insensitive)
       const rawDecision = String(response.decision || (response.access_token ? 'ALLOW' : 'REQUIRE_MFA')).toUpperCase()
@@ -84,8 +92,10 @@ export default function LoginPage() {
           destination_masked: response.destination_masked,
           delivery_status: response.delivery_status,
           delivery_channel: response.delivery_channel || 'sms',
+          totp_available: response.totp_available,
           temp_token: response.temp_token || response.session_token || response.login_event_id || 'temp-session-token',
         })
+        setMfaMethod(response.delivery_channel === 'totp' ? 'totp' : 'sms')
         setStep('mfa')
         if (response.dev_otp) {
           notify.info(`Adaptive MFA required. Dev OTP: ${response.dev_otp}`, { duration: 12000 })
@@ -189,11 +199,13 @@ export default function LoginPage() {
         login_event_id: mfaData?.login_event_id,
         otp: otpCode,
         temp_token: mfaData?.temp_token,
+        method: mfaMethod,
       })
 
       if (data.access_token) {
         const userData = data.user || { email: data.email, role: data.role }
         setTokenAndUser(data.access_token, userData)
+        await refreshUser()
         notify.success('Identity verified successfully')
         navigate(ROUTES.DASHBOARD)
       } else {
@@ -418,24 +430,25 @@ export default function LoginPage() {
                         Verify your sign-in
                       </h2>
                       <p className="text-xs text-ink-2 mt-1 max-w-sm mx-auto">
-                        A 6-digit confirmation passcode was issued via SMS for this authentication attempt.
+                        {mfaMethod === 'totp' ? 'Enter the current code from your authenticator app.' : 'Enter the 6-digit code sent to your registered mobile.'}
                       </p>
                     </div>
 
-                    <div className="p-3 rounded-[8px] bg-paper-sunken border border-line-soft text-center space-y-1">
-                      <span className="text-[11px] font-mono text-ink-2">
-                        SMS passcode dispatched to:
-                      </span>
+                    {mfaMethod === 'sms' && <div className="p-3 rounded-[8px] bg-paper-sunken border border-line-soft text-center space-y-1">
+                      <span className="text-[11px] font-mono text-ink-2">SMS passcode dispatched to:</span>
                       <div className="font-mono font-bold text-sm text-ink flex items-center justify-center gap-1.5">
-                        <Phone className="w-3.5 h-3.5 text-emerald-600" />
-                        {mfaData?.destination_masked || 'Registered Mobile'}
+                        <Phone className="w-3.5 h-3.5 text-emerald-600" />{mfaData?.destination_masked || 'Registered Mobile'}
                       </div>
                       <span className="inline-block text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 uppercase font-semibold">
                         {mfaData?.delivery_status === 'mock_delivered' ? 'MOCK SMS DELIVERED' : (mfaData?.delivery_status || 'SMS SENT')}
                       </span>
-                    </div>
+                    </div>}
+                    {mfaData?.totp_available && <div className="flex justify-center gap-2 text-xs">
+                      <button type="button" onClick={() => setMfaMethod('sms')} className={mfaMethod === 'sms' ? 'font-semibold underline' : 'text-ink-3'}>Text message</button>
+                      <button type="button" onClick={() => setMfaMethod('totp')} className={mfaMethod === 'totp' ? 'font-semibold underline' : 'text-ink-3'}>Authenticator app</button>
+                    </div>}
 
-                    {mfaData?.dev_otp && (
+                    {mfaData?.dev_otp && mfaMethod === 'sms' && (
                       <div className="p-3 rounded-[8px] bg-paper-sunken border border-line-soft text-center">
                         <span className="text-[10px] uppercase font-mono tracking-wider text-ink-3 block">
                           Local Dev One-Time Passcode
@@ -447,9 +460,11 @@ export default function LoginPage() {
                     )}
 
                     <OTPInput
+                      key={mfaMethod}
                       length={6}
                       onComplete={handleVerifyOTP}
-                      onResend={handleResendOTP}
+                      onResend={mfaMethod === 'sms' ? handleResendOTP : undefined}
+                      showResend={mfaMethod === 'sms'}
                       isLoading={isLoading}
                       error={serverError}
                     />

@@ -1,15 +1,20 @@
 """Users API routes."""
 from typing import Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db_session, admin_required, analyst_or_admin_required
-from app.core.exceptions import ResourceNotFoundError, UserAlreadyExistsError
+from app.core.exceptions import MFAInvalidError, MFARequiredError, ResourceNotFoundError, UserAlreadyExistsError
 from app.core.security import hash_password
 from app.models.user import User
 from app.models.login_event import LoginEvent
+from app.models.account_security import SensitiveChange
 from app.schemas.user import UserCreate, UserUpdate, UserResponse, UserListResponse
 from app.schemas.login import LoginEventSchema
+from app.services.password_breach_service import require_unbreached_password
+from app.services.totp_service import verify_mfa_method
+from app.services.audit_service import write_audit_log
+from app.core.ip_resolver import resolve_client_ip
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -53,6 +58,8 @@ def create_user(
     existing = db.query(User).filter(User.email == body.email).first()
     if existing:
         raise UserAlreadyExistsError()
+
+    require_unbreached_password(body.password)
 
     normalized_phone = None
     if body.phone_number:
@@ -101,13 +108,32 @@ def get_user(
 def update_user(
     user_id: str,
     body: UserUpdate,
+    request: Request,
     db: Session = Depends(get_db_session),
-    _auth=Depends(admin_required),
+    _auth: dict = Depends(admin_required),
 ):
     """Update user attributes (admin only)."""
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise ResourceNotFoundError("User not found")
+
+    password_actor = None
+    if body.password is not None:
+        if len(body.password) < 8:
+            from fastapi import HTTPException
+            raise HTTPException(status_code=422, detail="Password must be at least 8 characters long.")
+        require_unbreached_password(body.password)
+        if not body.mfa_event_id or not body.otp:
+            raise MFARequiredError("A fresh SMS or authenticator verification is required to change a password.")
+        password_actor = db.get(User, _auth["sub"])
+        change = db.get(SensitiveChange, body.mfa_event_id)
+        if not change or change.user_id != password_actor.id or change.action != "change_password":
+            raise MFAInvalidError("Start a new password-change verification before continuing.")
+        verify_mfa_method(
+            db, password_actor, body.otp, purpose="sensitive_change",
+            event_id=body.mfa_event_id, method=body.method,
+        )
+        db.delete(change)
 
     if body.full_name is not None:
         user.full_name = body.full_name
@@ -127,6 +153,13 @@ def update_user(
         user.mfa_enabled = body.mfa_enabled
     if body.password is not None:
         user.hashed_password = hash_password(body.password)
+        user.active_session_id = "revoked"
+        write_audit_log(
+            db, "ADMIN_PASSWORD_CHANGED", user_id=user.id,
+            resource_type="user", resource_id=user.id,
+            ip_address=resolve_client_ip(request).ip,
+            details={"admin_id": password_actor.id},
+        )
 
     db.add(user)
     db.commit()

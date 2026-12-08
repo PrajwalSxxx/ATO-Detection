@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
+import { LoginReviewPrompt } from '@/components/features/auth/LoginReviewPrompt'
 
 export function AppShell() {
   const location = useLocation()
@@ -53,6 +54,7 @@ export function AppShell() {
           </AnimatePresence>
         </main>
       </div>
+      <LoginReviewPrompt />
     </div>
   )
 }

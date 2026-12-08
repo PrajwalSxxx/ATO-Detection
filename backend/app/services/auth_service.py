@@ -15,6 +15,7 @@ from app.core.exceptions import (
 )
 from app.core.security import timing_safe_verify, start_session, hash_password
 from app.models.user import User
+from app.models.account_security import PendingSessionMFA
 from app.models.login_event import LoginEvent
 from app.models.risk import RiskAssessment
 from fastapi import HTTPException
@@ -151,6 +152,8 @@ def process_login(
     # Security policy: Never use unverified client-reported IP for automated blocking decisions!
     # If high risk was derived from unverified client-reported IP, downgrade BLOCK to REQUIRE_MFA
     final_decision = risk_result.decision
+    if db.get(PendingSessionMFA, user.id) and final_decision == "allow":
+        final_decision = "mfa"
     if ip_trust_status == "unverified" and final_decision == "block":
         final_decision = "mfa"
 
