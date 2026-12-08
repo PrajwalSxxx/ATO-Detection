@@ -13,6 +13,7 @@ import { ROUTES } from '@/constants/routes'
 import { Loader2 } from 'lucide-react'
 
 // Code-split Lazy Pages
+const LandingPage = lazy(() => import('@/pages/LandingPage'))
 const LoginPage = lazy(() => import('@/pages/LoginPage'))
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
 const LoginActivityPage = lazy(() => import('@/pages/LoginActivityPage'))
@@ -85,7 +86,7 @@ export default function App() {
       <ErrorBoundary>
         <Suspense fallback={<PageLoader />}>
           <Routes>
-          {/* Public Login Route */}
+          <Route path="/" element={<PublicRoute><LandingPage /></PublicRoute>} />
           <Route
             path={ROUTES.LOGIN}
             element={
@@ -97,14 +98,13 @@ export default function App() {
 
           {/* Authenticated Application Shell */}
           <Route
-            path="/"
             element={
               <ProtectedRoute>
                 <AppShell />
               </ProtectedRoute>
             }
           >
-            <Route index element={<DashboardPage />} />
+            <Route path={ROUTES.DASHBOARD} element={<DashboardPage />} />
             <Route path={ROUTES.LOGIN_ACTIVITY} element={<LoginActivityPage />} />
             <Route path={ROUTES.THREAT_DETECTION} element={<ThreatDetectionPage />} />
             <Route path={ROUTES.RISK_ANALYTICS} element={<RiskAnalyticsPage />} />

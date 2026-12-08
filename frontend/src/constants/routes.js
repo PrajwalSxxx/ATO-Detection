@@ -1,6 +1,6 @@
 export const ROUTES = {
   LOGIN: '/login',
-  DASHBOARD: '/',
+  DASHBOARD: '/dashboard',
   LOGIN_ACTIVITY: '/login-activity',
   THREAT_DETECTION: '/threat-detection',
   RISK_ANALYTICS: '/risk-analytics',
