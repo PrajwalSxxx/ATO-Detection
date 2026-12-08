@@ -6,6 +6,9 @@ import {
   Lock,
   Phone,
   ShieldCheck,
+  Fingerprint,
+  MapPin,
+  Smartphone,
   UserPlus,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
@@ -221,20 +224,37 @@ export default function LoginPage() {
   return (
     <main className="entry-page">
       <aside className="entry-landscape" aria-hidden="true">
-        <div className="entry-aurora" />
-        <div className="entry-sun" />
-        <div className="entry-cloud cloud-left" />
-        <div className="entry-cloud cloud-right" />
-        <div className="entry-lightfield">
-          <i /><i /><i /><i /><i /><i /><i /><i />
+        <div className="entry-mesh" />
+        <div className="entry-glow glow-blue" />
+        <div className="entry-glow glow-teal" />
+        <div className="entry-orbit orbit-outer"><i /><i /><i /></div>
+        <div className="entry-orbit orbit-inner"><i /><i /></div>
+        <div className="entry-link link-device" />
+        <div className="entry-link link-location" />
+        <div className="entry-link link-behavior" />
+        <div className="entry-core">
+          <div className="entry-core-icon"><ShieldCheck /></div>
+          <span>IDENTITY</span>
+          <strong>Risk analysis</strong>
         </div>
-        <div className="entry-ridge ridge-far" />
-        <div className="entry-ridge ridge-mid" />
-        <div className="entry-ridge ridge-near" />
+        <div className="entry-signal signal-device">
+          <Smartphone /><span>DEVICE</span><i />
+        </div>
+        <div className="entry-signal signal-location">
+          <MapPin /><span>LOCATION</span><i />
+        </div>
+        <div className="entry-signal signal-behavior">
+          <Fingerprint /><span>BEHAVIOR</span><i />
+        </div>
         <div className="entry-art-note">
-          <span className="entry-art-kicker"><i /> A MOMENT FOR YOURSELF</span>
-          <p>A little space<br />to focus.</p>
-          <span className="entry-art-caption">Take a breath and settle in.</span>
+          <span className="entry-art-kicker"><i /> AI-ATO SENTINEL</span>
+          <p>Every sign-in<br />tells a story.</p>
+          <span className="entry-art-caption">Identity attack &amp; account takeover protection.</span>
+        </div>
+        <div className="entry-art-footer">
+          <span><i /> CONTEXT</span><b />
+          <span>BEHAVIOR</span><b />
+          <span>ADAPTIVE AUTH</span>
         </div>
       </aside>
       <div className="entry-panel">
@@ -250,14 +270,14 @@ export default function LoginPage() {
               >
                 <section>
                   <div className="entry-card">
-                    <div className="entry-mark" aria-hidden="true"><i /><i /><i /><i /></div>
-                    <span className="entry-eyebrow">YOUR PERSONAL SPACE</span>
+                    <div className="entry-mark" aria-hidden="true"><ShieldCheck /></div>
+                    <span className="entry-eyebrow">IDENTITY SECURITY PLATFORM</span>
                     <div className="mb-5 entry-heading">
                       <h2 className="text-2xl font-serif font-normal text-ink">
                         Welcome back
                       </h2>
                       <p className="text-xs text-ink-2 mt-1">
-                        Sign in with your email and password.
+                        Sign in to monitor and protect identity access.
                       </p>
                     </div>
 
