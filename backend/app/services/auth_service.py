@@ -80,8 +80,9 @@ def process_login(
         notify_campaigns(ids)
         raise error
 
-    if not is_simulation and password_delay(db, email, clock):
-        reject("cooldown", HTTPException(status_code=429, detail="Please wait briefly before trying again."))
+    delay = 0 if is_simulation else password_delay(db, email, clock)
+    if delay:
+        reject("cooldown", HTTPException(status_code=429, detail=f"Try signing in again in {delay} seconds."))
 
     # Timing-safe credential check
     stored_hash = user.hashed_password if user else None

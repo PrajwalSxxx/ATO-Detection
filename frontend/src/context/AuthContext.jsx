@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
-import { login as apiLogin, logout as apiLogout, getMe } from '@/services/api'
+import api, { login as apiLogin, logout as apiLogout, getMe } from '@/services/api'
 
 const AuthContext = createContext(null)
 
@@ -9,6 +9,12 @@ export function AuthProvider({ children }) {
   const [isLoading, setIsLoading] = useState(true)
 
   const isAuthenticated = !!user && !!token
+
+  useEffect(() => {
+    if (!isAuthenticated) return
+    const name = Intl.DateTimeFormat().resolvedOptions().timeZone
+    if (name) api.put('/auth/me/time-zone', { name }).catch(() => {})
+  }, [isAuthenticated, user?.id])
 
   // On mount: validate existing token by calling /auth/me
   useEffect(() => {

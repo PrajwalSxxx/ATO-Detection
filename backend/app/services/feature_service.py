@@ -8,6 +8,8 @@ from typing import Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from zoneinfo import ZoneInfo
+from app.models.user import UserTimeZone
 from app.models.login_event import LoginEvent
 from app.models.risk import RiskAssessment
 from app.services.device_service import DeviceAnalysis
@@ -26,7 +28,7 @@ class FeatureVector:
     # Time features
     login_hour_sin: float
     login_hour_cos: float
-    is_unusual_hour: int       # 0/1 (outside 06-22)
+    is_unusual_hour: int       # 0/1 (rare for this account in local time)
     # Volume
     logins_last_hour: int
     logins_last_24h: int
@@ -72,6 +74,25 @@ def _to_utc(dt: Optional[datetime]) -> Optional[datetime]:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
+
+
+def local_hour_features(now, history, zone_name):
+    if not zone_name:
+        return 0.0, 0.0, 0, 0.0
+    zone = ZoneInfo(zone_name)
+    def hour(instant):
+        local = _to_utc(instant).astimezone(zone)
+        return local.hour + local.minute / 60
+
+    current = hour(now)
+    angle = 2 * math.pi * current / 24
+    unusual, deviation = 0, 0.0
+    if len(history) >= 5:
+        distances = sorted(abs((current - hour(t) + 12) % 24 - 12) for t in history)
+        # Distance to the nearest recurring cluster (at least 10% of observations).
+        distance = distances[math.ceil(len(distances) * 0.1) - 1]
+        unusual, deviation = int(distance > 2), distance / 12
+    return math.sin(angle), math.cos(angle), unusual, deviation
 
 
 def compute_features(
@@ -212,22 +233,10 @@ def compute_features(
         country_changed = 1
 
     # --- Time features ---
-    hour = now.hour
-    login_hour_sin = math.sin(2 * math.pi * hour / 24)
-    login_hour_cos = math.cos(2 * math.pi * hour / 24)
-    is_unusual_hour = int(hour < 6 or hour > 22)
-
-    # --- Baseline deviation ---
-    if not low_history:
-        baseline_hours = [e.created_at.hour for e in historical]
-        avg_hour = sum(baseline_hours) / len(baseline_hours)
-        # Circular mean distance
-        deviation_from_baseline = abs(hour - avg_hour)
-        if deviation_from_baseline > 12:
-            deviation_from_baseline = 24 - deviation_from_baseline
-        deviation_from_baseline = deviation_from_baseline / 12.0  # Normalize 0-1
-    else:
-        deviation_from_baseline = 0.0
+    profile = db.get(UserTimeZone, user_id)
+    login_hour_sin, login_hour_cos, is_unusual_hour, deviation_from_baseline = local_hour_features(
+        now, [e.created_at for e in historical if not e.is_simulated], profile.name if profile else None
+    )
 
     # --- UA rarity score ---
     if not low_history:

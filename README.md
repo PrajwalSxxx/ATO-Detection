@@ -144,17 +144,27 @@ The inference pipeline extracts an **18-dimensional canonical feature vector** f
 
 ```
 [1] failed_attempts_15min        [7]  login_hour_cos                 [13] country_changed
-[2] failed_attempts_1h           [8]  is_unusual_hour (06:00-22:00)  [14] impossible_travel_flag (>800 km/h)
+[2] failed_attempts_1h           [8]  is_unusual_hour (personal)  [14] impossible_travel_flag (>800 km/h)
 [3] is_new_device                [9]  logins_last_hour               [15] browser_changed
 [4] is_new_ip                    [10] logins_last_24h                [16] os_changed
 [5] is_new_ip_subnet (/24)       [11] seconds_since_last_login_log   [17] ua_rarity_score
 [6] login_hour_sin               [12] geo_distance_km (Haversine)    [18] deviation_from_baseline
 ```
 
-- **Algorithm:** Scikit-learn `IsolationForest` (200 decision estimators, contamination rate 0.07).
+- **Algorithm:** Scikit-learn `IsolationForest` (150 decision estimators, contamination rate 0.07).
 - **Latency Budget:** Inference executes in **< 50ms**, mapped smoothly into a 0–30 point risk signal with heuristic fallbacks.
 
 ---
+
+### Phase 1 evaluation and limitations
+
+Password failures within ten minutes trigger waits of 5, 10, 20, 40 and up to 80 seconds starting at the third failure. A retry during a wait reports the remaining time without extending it. Existing admin and OTP locks still require review.
+
+The first authenticated browser to enroll a valid IANA time zone sets the account's reference zone. Sign-ins use that zone and its historical daylight-saving offsets. The baseline uses successful, non-simulated observations from the last 30 days (up to 200 recent successful events). With five or more observations, an hour is unusual if fewer than 10% fall within two local hours of it, including across midnight. A missing zone or insufficient history produces no unusual-hour penalty. Browser settings can be inaccurate, and the zone does not automatically follow travel or relocation.
+
+The v1.1 Isolation Forest trained on 8,000 synthetic rows. On a separate 2,000-row holdout stratified by scenario, ROC-AUC was **0.7082**, precision **0.4800**, recall **0.5143**, and F1 **0.4966**. It flagged **70/70 overt attacks**, **2/70 subtle attacks**, and **78/1,860 legitimate logins**. Subtle rows represent a valid stolen credential used nearby at a familiar hour. The model cannot directly observe credential ownership. These scores measure the model alone on generated data. Production detection and combined policy performance need separate validation.
+
+Reproduce from the repository root with `python scripts/generate_sample_data.py` followed by `python scripts/train_model.py`.
 
 ## ⚖️ Hybrid Risk Scoring & Policy Engine
 
@@ -170,7 +180,7 @@ $$\text{Composite Risk} = \text{clamp}\left(\sum \text{Heuristic Points} + \text
 | **Failed Attempt Velocity** | 15 | Consecutive authentication failure bursts |
 | **Impossible Geovelocity** | 15 | Physical travel speed exceeding 800 km/h |
 | **Location / Country Shift**| 12 | New country code or Haversine distance > 500 km |
-| **Temporal Off-Hours** | 8 | Login outside 06:00–22:00 user baseline window |
+| **Temporal Off-Hours** | 8 | Rare local hour for this account |
 | **Client Environment Shift**| 5 | Altered OS or browser family |
 | **Correlated Interaction** | +5 | Co-occurrence of new device AND cross-border location |
 | **Known Device Discount** | -5 | Verified enrolled device + known subnet + normal hour |

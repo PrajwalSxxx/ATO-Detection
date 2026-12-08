@@ -29,16 +29,14 @@ FEATURE_NAMES = [
 
 def generate_normal_sample() -> dict:
     """Generate features for a legitimate user login."""
-    # Hour of login: usually between 8 AM and 9 PM
-    hour = random.choices(
-        population=list(range(24)),
-        weights=[1, 1, 1, 1, 1, 2, 5, 8, 12, 14, 15, 14, 13, 14, 15, 12, 10, 8, 6, 4, 3, 2, 1, 1],
-        k=1,
-    )[0]
+    # Draw a working schedule first, including occasional night shifts.
+    usual_hour = random.choice([8, 9, 10, 12, 14, 16, 18, 23])
+    hour = (usual_hour + random.gauss(0, 2)) % 24
+    history = [(usual_hour + random.gauss(0, 2)) % 24 for _ in range(20)]
+    distance = sorted(abs((hour - h + 12) % 24 - 12) for h in history)[1]
     sin_hour = round(math.sin(2 * math.pi * hour / 24), 4)
     cos_hour = round(math.cos(2 * math.pi * hour / 24), 4)
-    unusual_hour = int(hour < 6 or hour > 22)
-
+    unusual_hour = int(distance > 2)
     # Failed attempts: usually 0, occasionally 1
     failed_15m = random.choices([0, 1, 2], weights=[0.95, 0.04, 0.01], k=1)[0]
     failed_1h = failed_15m + random.choices([0, 1], weights=[0.97, 0.03], k=1)[0]
@@ -68,7 +66,7 @@ def generate_normal_sample() -> dict:
     os_changed = 0  # Very rare for normal
 
     ua_rarity = round(random.uniform(0.0, 0.3), 3)
-    baseline_dev = round(random.uniform(0.0, 0.35), 3)
+    baseline_dev = round(distance / 12, 3)
 
     return {
         "failed_attempts_15min": failed_15m,
@@ -90,6 +88,7 @@ def generate_normal_sample() -> dict:
         "ua_rarity_score": ua_rarity,
         "deviation_from_baseline": baseline_dev,
         "is_ato": 0,
+        "scenario": "legitimate",
     }
 
 
@@ -155,7 +154,17 @@ def generate_ato_sample() -> dict:
         "ua_rarity_score": ua_rarity,
         "deviation_from_baseline": baseline_dev,
         "is_ato": 1,
+        "scenario": "overt",
     }
+
+
+def generate_subtle_sample() -> dict:
+    """Offline observation representing a valid stolen credential; no credential is generated."""
+    row = generate_normal_sample()
+    while row["is_unusual_hour"] or row["geo_distance_km"] > 50:
+        row = generate_normal_sample()
+    row.update(is_ato=1, scenario="subtle", failed_attempts_15min=0, failed_attempts_1h=0)
+    return row
 
 
 def generate_dataset(output_path: str = "ml-data/sample_login_data.csv", total_rows: int = 10000):
@@ -169,12 +178,14 @@ def generate_dataset(output_path: str = "ml-data/sample_login_data.csv", total_r
     rows = []
     for _ in range(normal_count):
         rows.append(generate_normal_sample())
-    for _ in range(ato_count):
+    for _ in range(ato_count // 2):
+        rows.append(generate_subtle_sample())
+    for _ in range(ato_count - ato_count // 2):
         rows.append(generate_ato_sample())
 
     random.shuffle(rows)
 
-    fieldnames = FEATURE_NAMES + ["is_ato"]
+    fieldnames = FEATURE_NAMES + ["is_ato", "scenario"]
     with open(output_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()

@@ -1,7 +1,7 @@
 """SQLAlchemy User model."""
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, Boolean, DateTime, Integer
+from sqlalchemy import Column, String, Boolean, DateTime, Integer, ForeignKey
 from sqlalchemy.orm import relationship
 from app.database.engine import Base
 
@@ -35,3 +35,9 @@ class User(Base):
     alerts = relationship("SecurityAlert", back_populates="user", cascade="all, delete-orphan")
     audit_logs = relationship("AuditLog", back_populates="user", cascade="all, delete-orphan")
     mfa_verifications = relationship("MFAVerification", back_populates="user", cascade="all, delete-orphan")
+
+
+class UserTimeZone(Base):
+    __tablename__ = "user_time_zones"
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    name = Column(String(128), nullable=False)

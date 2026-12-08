@@ -17,7 +17,10 @@ from app.services.telemetry_service import parse_telemetry
 from app.core.rate_limit import limiter
 from app.core.security import start_session, decode_token, get_current_user, hash_password
 from app.models.login_event import LoginEvent
-from app.models.user import User
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from fastapi import Body, HTTPException
+from sqlalchemy.exc import IntegrityError
+from app.models.user import User, UserTimeZone
 from app.utils.phone_utils import validate_and_normalize_phone, mask_phone_number
 from app.schemas.auth import (
     LoginRequest,
@@ -378,6 +381,29 @@ def resend_mfa(
         "delivery_status": mfa_res.delivery_status,
         "dev_otp": mfa_res.plain_otp if mfa_res.provider == "mock" and settings.APP_ENV != "production" else None,
     }
+
+
+@router.put("/me/time-zone")
+def enroll_time_zone(name: str = Body(embed=True, min_length=1, max_length=128),
+                     payload: dict = Depends(get_current_user), db: Session = Depends(get_db_session)):
+    """Enroll once from an authenticated browser. Subsequent sign-ins cannot move the baseline."""
+    try:
+        ZoneInfo(name)
+    except (ValueError, ZoneInfoNotFoundError):
+        raise HTTPException(status_code=422, detail="Unknown IANA time zone")
+    user_id = payload["sub"]
+    profile = db.get(UserTimeZone, user_id)
+    if profile is None:
+        profile = UserTimeZone(user_id=user_id, name=name)
+        db.add(profile)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            profile = db.get(UserTimeZone, user_id)
+            if profile is None:
+                raise
+    return {"name": profile.name}
 
 
 @router.get("/me")

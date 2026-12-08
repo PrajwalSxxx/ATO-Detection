@@ -1,4 +1,5 @@
 """Rolling-window campaign detection. Mutations share the caller's transaction."""
+from math import ceil
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, insert, literal, or_, text
 from app.models.campaign import CampaignAlert, CampaignAttempt, CampaignSource, FailedSignIn
@@ -79,5 +80,6 @@ def password_delay(db, email, now):
     recent = (db.query(FailedSignIn.at).filter_by(email=email.casefold(), reason="invalid_password", simulated=False)
               .filter(FailedSignIn.at >= now - WINDOW).order_by(FailedSignIn.at.desc()).limit(7).all())
     if len(recent) < 3:
-        return False
-    return recent[0].at + timedelta(seconds=5 * 2 ** (len(recent) - 3)) > now
+        return 0
+    retry_at = recent[0].at + timedelta(seconds=5 * 2 ** (len(recent) - 3))
+    return max(0, ceil((retry_at - now).total_seconds()))

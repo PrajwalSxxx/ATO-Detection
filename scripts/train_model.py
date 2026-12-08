@@ -66,9 +66,9 @@ def train_and_save(
     y = df["is_ato"].values if "is_ato" in df.columns else np.zeros(len(df))
 
     # Split train/test (80/20)
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
-    )
+    groups = df["scenario"].to_numpy() if "scenario" in df else np.where(y, "attack", "legitimate")
+    train, test = train_test_split(np.arange(len(df)), test_size=0.2, random_state=42, stratify=groups)
+    X_train, X_test, y_test = X[train], X[test], y[test]
 
     # Fit StandardScaler
     scaler = StandardScaler()
@@ -113,7 +113,12 @@ def train_and_save(
 
     metadata = {
         "algorithm": "IsolationForest",
-        "version": "1.0.0",
+        "version": "1.1.0",
+        "test_groups": {
+            group: {"rows": int((groups[test] == group).sum()),
+                    "flagged": int(y_pred_binary[groups[test] == group].sum())}
+            for group in sorted(set(groups))
+        },
         "features": FEATURE_NAMES,
         "n_features": len(FEATURE_NAMES),
         "train_samples": len(X_train),

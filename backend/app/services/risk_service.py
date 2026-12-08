@@ -133,7 +133,7 @@ def compute_risk_score(
         reasons.append(RiskReason(
             factor="unusual_hour",
             points=pts,
-            description=f"Login at unusual hour (outside 06:00-22:00)",
+            description="Sign-in time is unusual for this account’s local login history",
         ))
 
     # 6. Location change & Impossible Travel
